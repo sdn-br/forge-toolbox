@@ -65,6 +65,8 @@ Je Domäne eine Datei. Für ein Feature nur die Dateien lesen, die es berührt.
 | `GreatBuildingsService.getAvailablePackageForgePoints` | Inventory | Summe der FP in Paketen laut Spiel |
 | `OtherPlayerService.newEvent` mit `great_building_contribution` (nicht aufgezeichnet) | GreatBuilding | offene Konstruktion als gelevelt markieren |
 | `InventoryService.getGreatBuildings`, `GreatBuildingsService.getOtherPlayerOverview` | Catalog | Namen der LGs |
+| `GreatBuildingsService.getUnlockCosts` | GbUnlockCosts | Kosten der Stufe `maxLevel + 1` des eigenen LGs dieses Typs merken (nur Speicher) |
+| `BlueprintService.getGreatBuildingInventoryForGreatBuilding` | Blueprint | vollständige Blaupausen-Sätze je Tier des LG-Typs ersetzen (nur Speicher) |
 | `BonusService.getLimitedBonuses` | PlayerBonus | befristete Boni für den Arche-Bonus |
 | `InventoryService.getItems` | Inventory | Inventar ersetzen (alle Gegenstände) |
 | `InventoryService.getItemsByType`, `getItem` (nicht aufgezeichnet) | Inventory | Gegenstände einfügen oder ersetzen |
