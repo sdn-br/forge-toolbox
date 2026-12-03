@@ -27,6 +27,13 @@ export const foestatsGuildUrl = (world: WorldId, guild: GuildId) =>
   `https://foestats.com/${path(world)}/guilds/${guild}`;
 
 /**
+ * The chrome.storage.local key of the foestats API key the user entered (Nutzer, 2026-12-03): global, one key for all
+ * worlds and players, outside the settings of a profile (`settings:<world>:<player>`), so no backup carries it. The
+ * content script writes it, the service worker reads it for its requests; an empty string is no key.
+ */
+export const FOESTATS_API_KEY = 'foestats.apiKey';
+
+/**
  * foestats takes its daily snapshot early in the morning; from this local time on, today's data counts. ScoreDB is
  * asked by the same day.
  *

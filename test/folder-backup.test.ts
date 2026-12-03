@@ -7,6 +7,7 @@ import { DAILY_FOLDER, dailyFileName, folderFileName } from '../src/backup/folde
 import { BACKUP_FORMAT, BACKUP_VERSION, type BackupFile, type BackupProfile } from '../src/backup/format';
 import { gzipJson } from '../src/backup/gzip';
 import { readBackupFile } from '../src/backup/import';
+import { FOESTATS_API_KEY } from '../src/shared/foestats';
 import { playerId, worldId } from '../src/shared/ids';
 import { FOLDER_DAILY_KEEP, FOLDER_STATUS, type FolderStatus } from '../src/shared/messages';
 import { type Profile, profileDbName } from '../src/shared/profile';
@@ -114,6 +115,17 @@ describe('writing the backup folder', () => {
     const daily = env.folder.folders.get(DAILY_FOLDER);
     expect([...(daily?.data.keys() ?? [])]).toEqual([dailyFileName(me, T0)]);
     expect(env.status()).toEqual({ lastWrite: T0, paused: false, pending: [] });
+  });
+
+  it('writes no foestats key into the file of a profile or the copy of the day', async () => {
+    const env = setup({ local: { 'settings:de20:1': { a: 1 }, [FOESTATS_API_KEY]: 'fdb_test' } });
+    expect(await env.backup.changed(me)).toBe('written');
+
+    const file = await readFolderFile(env.folder, folderFileName(me));
+    expect(file?.profiles[0]?.settings).toEqual({ a: 1 });
+    expect(JSON.stringify(file)).not.toContain('fdb_test');
+    const daily = env.folder.folders.get(DAILY_FOLDER) as MemoryFolder;
+    expect(JSON.stringify(await readFolderFile(daily, dailyFileName(me, T0)))).not.toContain('fdb_test');
   });
 
   it('skips a write when the change number is the one of the last write, and overwrites the copy of the day on a change', async () => {

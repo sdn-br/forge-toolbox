@@ -1,5 +1,6 @@
 import { folderService, notifyGameTabs, planFolderWrite } from '../backup/folder-worker';
 import { logError } from '../content/core/log';
+import { FOESTATS_API_KEY } from '../shared/foestats';
 import { isDataImported, OPEN_DATA_PAGE, persisted } from '../shared/messages';
 import { profileOfStorageKey } from '../shared/profile';
 import type { RpcResponse } from '../shared/rpc';
@@ -55,8 +56,13 @@ const dispatch = profileDispatch({
       if (!res.ok) throw new Error(`${url} answered ${res.status}`);
       return res.text();
     },
-    // the host permission for ScoreDB lets the service worker read its pages, which send no CORS headers
+    // the host permissions for ScoreDB and foestats let the service worker read their answers past CORS
     fetchPage: (url, init) => fetch(url, init),
+    // read at each request, so a key the user just entered counts at once
+    apiKey: async () => {
+      const stored = (await chrome.storage.local.get(FOESTATS_API_KEY))[FOESTATS_API_KEY];
+      return typeof stored === 'string' ? stored : undefined;
+    },
   },
   logError,
 });

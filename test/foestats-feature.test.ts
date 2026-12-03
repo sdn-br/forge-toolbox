@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { foestatsFeature } from '../src/content/features/foestats';
 import { settingsFeature } from '../src/content/features/settings-feature';
 import { FOESTATS_SETTING } from '../src/content/features/shared/settings';
-import type { FetchLike } from '../src/content/stores/foestats-api';
+import type { FetchLike } from '../src/persistence/foestats/api';
+import { FOESTATS_API_KEY } from '../src/shared/foestats';
 import { eraId, playerId, worldId } from '../src/shared/ids';
 import { featureContext } from './helpers/feature-context';
 
@@ -70,7 +71,7 @@ describe('foestats feature', () => {
 
   it('asks no other player while foestats was unreachable a short while ago', async () => {
     const { ctx, visit, fetch } = await setup();
-    fetch.mockResolvedValue({ ok: false, status: 403, text: async () => '' });
+    fetch.mockResolvedValue({ ok: false, status: 503, text: async () => '' });
     visit(42);
     await vi.waitFor(() => expect(ctx.foestats.get(playerId(42))?.loading).toBe(false));
     visit(43);
@@ -106,7 +107,7 @@ describe('foestats feature', () => {
 
   it('holds back only the site that was unreachable, so the other one is asked at once', async () => {
     const { ctx, visit, fetch, pages } = await setup();
-    fetch.mockResolvedValue({ ok: false, status: 401, text: async () => '' });
+    fetch.mockResolvedValue({ ok: false, status: 503, text: async () => '' });
     visit(42);
     await vi.waitFor(() => expect(ctx.foestats.get(playerId(42))?.loading).toBe(false));
     await ctx.settings.of(FOESTATS_SETTING).set('scoredb');
@@ -119,7 +120,7 @@ describe('foestats feature', () => {
 
   it('views the shown players again when the site changes, the claim decides whether to ask', async () => {
     const { ctx, visit, fetch, pages } = await setup();
-    fetch.mockResolvedValue({ ok: false, status: 401, text: async () => '' });
+    fetch.mockResolvedValue({ ok: false, status: 503, text: async () => '' });
     visit(42);
     ctx.bus.emit('greatBuilding.opened', { owner: playerId(8), entityId: 2, own: false });
     ctx.bus.emit('greatBuildings.listed', { owner: playerId(10), entityIds: [], at: 0, quiet: false });
@@ -180,5 +181,78 @@ describe('foestats feature', () => {
     expect(text).toContain('Abfrage');
     for (const label of ['Keine Abfrage', 'foestats.com', 'scoredb.io']) expect(text).toContain(label);
     expect(text).toContain('Fragt die gewählte Seite (foestats.com oder scoredb.io) einmal am Tag');
+  });
+});
+
+describe('foestats key in the settings', () => {
+  /** foestats answers the check of the key with `status`, a player with a snapshot */
+  async function keySetup(status: number, source: 'foestats' | 'scoredb' = 'foestats') {
+    const env = await setup(source);
+    env.fetch.mockImplementation(async (url) =>
+      url.includes('/api/worlds/')
+        ? { ok: status >= 200 && status < 300, status, text: async () => '{}' }
+        : { ok: true, status: 200, text: async () => JSON.stringify({ success: true, data: {} }) },
+    );
+    env.ctx.open('settings', 'foestats.group');
+    const box = env.boxes.get('settings');
+    if (!box) throw new Error('no settings box');
+    const field = () => box.root.querySelector<HTMLInputElement>('input[name="foestats-key"]');
+    // the field reads the stored key once it is drawn
+    if (source === 'foestats') await vi.waitFor(() => expect(field()?.value).toBe('fdb_test'));
+    const checks = () => env.fetch.mock.calls.filter(([url]) => url.includes('/api/worlds/'));
+    const enter = (key: string) => {
+      const input = field();
+      if (!input) throw new Error('no key field');
+      input.value = key;
+      input.dispatchEvent(new Event('change'));
+    };
+    return { ...env, box, field, checks, enter };
+  }
+
+  it('shows the field only while foestats.com is asked, masked', async () => {
+    const { ctx, box, field } = await keySetup(200, 'scoredb');
+    expect(field()).toBeNull();
+    await ctx.settings.of(FOESTATS_SETTING).set('foestats');
+    await vi.waitFor(() => expect(field()?.type).toBe('password'));
+    expect(box.text).toContain('API-Schlüssel');
+    await ctx.settings.of(FOESTATS_SETTING).set('none');
+    expect(field()).toBeNull();
+  });
+
+  it.each([
+    [200, 'gültig'],
+    [401, 'ungültig'],
+    [403, 'ungültig'],
+    [429, 'Tageslimit erreicht'],
+    [503, 'nicht erreichbar'],
+  ])('checks a committed key once and shows the result of %i: %s', async (status, result) => {
+    const { box, checks, enter, global } = await keySetup(status);
+    enter('fdb_other');
+    await vi.waitFor(() => expect(box.updates.some((u) => u.includes('wird geprüft …'))).toBe(true));
+    await vi.waitFor(() => expect(box.text).toContain(result));
+    expect(box.text).not.toContain('wird geprüft');
+    expect(checks()).toHaveLength(1);
+    expect(checks()[0]?.[0]).toBe('https://api.forge-db.com/api/worlds/de');
+    expect(checks()[0]?.[1].headers).toMatchObject({ authorization: 'Bearer fdb_other' });
+    expect(await global.get(FOESTATS_API_KEY)).toBe('fdb_other');
+  });
+
+  it('checks nothing for an emptied field and asks without a key nowhere', async () => {
+    const { ctx, checks, enter, fetch, visit } = await keySetup(200);
+    enter('');
+    visit(42);
+    await vi.waitFor(() => expect(ctx.foestats.get(playerId(42))?.loading).toBe(false));
+    expect(checks()).toHaveLength(0);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(ctx.foestats.get(playerId(42))?.problem).toBe('noKey');
+  });
+
+  it('views the shown players again once a key is entered', async () => {
+    const { ctx, enter, fetch, visit } = await keySetup(200);
+    enter('');
+    visit(42);
+    await vi.waitFor(() => expect(ctx.foestats.get(playerId(42))?.problem).toBe('noKey'));
+    enter('fdb_test');
+    await vi.waitFor(() => expect(fetch.mock.calls.some(([url]) => url.endsWith('/players/de/de20/42'))).toBe(true));
   });
 });

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBus } from '../src/content/core/events';
 import { FoestatsStore } from '../src/content/stores/foestats';
-import { type FetchLike, foestatsApi } from '../src/content/stores/foestats-api';
+import type { FetchLike } from '../src/persistence/foestats/api';
+import { foestatsRequests } from '../src/persistence/foestats/client';
 import { CLAIM_TIMEOUT } from '../src/persistence/foestats/worker';
 import { scoredbRequests } from '../src/persistence/scoredb/client';
 import { RETRY_AFTER } from '../src/shared/foestats';
@@ -30,17 +31,19 @@ const snapshot = (date: string, points: number, pointsChange: number, battles: n
 });
 
 /**
- * foestats with the given snapshot for every player; `down` makes it refuse like since 2026-10-28 for the histories,
- * `missing` answers 404 like for a player it does not know
+ * foestats with the given snapshot for every player; `down` makes it fail with 503, `missing` answers 404 like for a
+ * player it does not know, `status` answers that status instead (401, 429)
  */
 function fakeFoestats(data: Snapshot) {
-  const state = { data, down: false, missing: false };
+  const state: { data: Snapshot; down: boolean; missing: boolean; status?: number } = {
+    data,
+    down: false,
+    missing: false,
+  };
   const fetch = vi.fn<FetchLike>(async () => {
     if (state.missing) return { ok: false, status: 404, text: async () => '{"error":"Player not found"}' };
-    if (state.down) {
-      const body = JSON.stringify({ error: 'Session required', sessionRequired: true, reason: 'missing' });
-      return { ok: false, status: 403, text: async () => body };
-    }
+    if (state.down) return { ok: false, status: 503, text: async () => '' };
+    if (state.status !== undefined) return { ok: false, status: state.status, text: async () => '' };
     const body = JSON.stringify({ success: true, data: state.data });
     return { ok: true, status: 200, text: async () => body };
   });
@@ -51,16 +54,24 @@ function setup(data: Snapshot, start = at(22, 9)) {
   const clock = { now: start };
   const foestats = fakeFoestats(data);
   const pages = vi.fn<FetchLike>(async () => ({ ok: true, status: 200, text: async () => PAGE }));
-  const db = testDb({ now: () => clock.now, fetchPage: pages });
+  /** the key the user stored, a made-up one; the service worker reads it at each request */
+  const key: { value: string | undefined } = { value: 'fdb_test' };
+  const db = testDb({
+    now: () => clock.now,
+    // the service worker makes both requests, foestats with the key
+    fetchPage: (url, init) =>
+      url.startsWith('https://api.forge-db.com/') ? foestats.fetch(url, init) : pages(url, init),
+    apiKey: async () => key.value,
+  });
   const bus = createBus();
   const updated: number[] = [];
   bus.on('foestats.updated', ({ player }) => updated.push(player));
-  /** a store as one tab of the game has it; the requests go out from there, the database is shared */
-  const requests = { foestats: foestatsApi(foestats.fetch), scoredb: scoredbRequests(db.call) };
+  /** a store as one tab of the game has it; the requests go out from the service worker, the database is shared */
+  const requests = { foestats: foestatsRequests(db.call), scoredb: scoredbRequests(db.call) };
   const tab = () => new FoestatsStore(createBus(), world, db.foestats, requests);
   const store = new FoestatsStore(bus, world, db.foestats, requests);
   const values = () => store.get(player)?.days.map((d) => [d.date, d.points, d.battles]);
-  return { ...foestats, pages, clock, db, store, tab, updated, values };
+  return { ...foestats, key, pages, clock, db, store, tab, updated, values };
 }
 
 /** a ScoreDB player page with two days of points and battles, made up */
@@ -380,5 +391,69 @@ describe('foestats store', () => {
     clock.now += CLAIM_TIMEOUT;
     await store.view(player);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('foestats store with the key of the user', () => {
+  it('asks from the service worker with the stored key as bearer and without cookies', async () => {
+    const { store, fetch } = setup(day22);
+    await store.view(player);
+    expect(fetch).toHaveBeenCalledWith(
+      'https://api.forge-db.com/api/players/de/de20/4711',
+      expect.objectContaining({
+        credentials: 'omit',
+        headers: expect.objectContaining({ authorization: 'Bearer fdb_test' }),
+      }),
+    );
+  });
+
+  it('sends nothing without a key, tells it missing, and asks the next view the same day once a key is stored', async () => {
+    const { store, fetch, key, values } = setup(day22);
+    key.value = undefined;
+    await store.view(player);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(store.get(player)).toMatchObject({ problem: 'noKey', days: [], loading: false });
+
+    key.value = 'fdb_test';
+    await store.view(player);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(store.get(player)?.problem).toBeUndefined();
+    expect(values()).toHaveLength(2);
+  });
+
+  it('tells a refused key, and asks the next view the same day after the key was fixed', async () => {
+    const { store, fetch, state, values } = setup(day22);
+    state.status = 401;
+    await store.view(player);
+    expect(store.get(player)).toMatchObject({ problem: 'keyInvalid', unreachable: false, unknown: false });
+
+    state.status = undefined;
+    await store.view(player);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(store.get(player)?.problem).toBeUndefined();
+    expect(values()).toHaveLength(2);
+  });
+
+  it('holds foestats back for the rest of the foestats day once the limit is reached, ScoreDB not', async () => {
+    const { store, fetch, state, clock, pages } = setup(day22);
+    state.status = 429;
+    await store.view(player);
+    expect(store.get(player)?.problem).toBe('limit');
+
+    await store.view(playerId(4712));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(store.get(playerId(4712))?.problem).toBe('limit');
+    await store.view(playerId(4712), 'scoredb');
+    expect(pages).toHaveBeenCalledTimes(1);
+
+    // the next foestats day starts at 05:40
+    state.status = undefined;
+    clock.now = at(23, 5, 39);
+    await store.view(player);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    clock.now = at(23, 5, 40);
+    await store.view(player);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(store.get(player)?.problem).toBeUndefined();
   });
 });

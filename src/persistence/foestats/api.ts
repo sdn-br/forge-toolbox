@@ -1,10 +1,11 @@
-// Client of the unofficial foestats API (api.forge-db.com), used by the content script: the API answers requests from
-// the game page, while those of the service worker (origin chrome-extension://) seem to be blocked by Cloudflare.
+// Client of the unofficial foestats API (api.forge-db.com), used by the service worker with the API key the user entered
+// (Nutzer, 2026-12-03). Requests of the service worker without a key got no answer in 2026-11; with a key they go out
+// from there like those to ScoreDB; the content script never sends the key.
 // The answers are not ours, so everything is read defensively: numbers may come as strings, fields may be missing, and
 // a failed or blocked call gives `'unreachable'` instead of an error.
 import { foestatsWorld } from '../../shared/foestats';
 import type { PlayerId, WorldId } from '../../shared/ids';
-import type { FoestatsDay, FoestatsOutcome } from '../../shared/model';
+import type { FoestatsDay, FoestatsKeyCheck, FoestatsOutcome } from '../../shared/model';
 import { DAY_MS } from '../../shared/time';
 
 /** the part of `fetch` the client needs; tests pass their own */
@@ -28,12 +29,13 @@ interface FoestatsPlayer {
 }
 
 /**
- * What foestats answered about a player: the snapshot, `'unknown'` when foestats does not know the player (404), or
- * `'unreachable'` when it did not answer usefully (network error, any other failing status, no snapshot in the body).
+ * What foestats answered about a player: the snapshot, `'unknown'` when foestats does not know the player (404),
+ * `'keyInvalid'` (401, 403), `'limit'` (429), or `'unreachable'` when it did not answer usefully (network error, any
+ * other failing status, no snapshot in the body).
  */
-type FoestatsAnswer = { snapshot: FoestatsPlayer } | 'unknown' | 'unreachable';
+type FoestatsAnswer = { snapshot: FoestatsPlayer } | 'unknown' | 'unreachable' | 'keyInvalid' | 'limit';
 
-const BASE = 'https://api.forge-db.com/api/players';
+const API = 'https://api.forge-db.com/api';
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
@@ -108,37 +110,72 @@ function snapshotDays(
 
 /** An answer of foestats in the domain model; a snapshot without its day, points or battles tells as little as `'unknown'`. */
 export function toFoestatsOutcome(world: WorldId, player: PlayerId, answer: FoestatsAnswer): FoestatsOutcome {
-  if (answer === 'unreachable' || answer === 'unknown') return answer;
+  if (typeof answer === 'string') return answer;
   return snapshotDays(world, player, answer.snapshot) ?? 'unknown';
 }
 
-export function foestatsApi(fetch: FetchLike) {
-  // the histories (`/points-history`, `/battles-history`) need a foestats session since 2026-10-28; the daily snapshot
-  // still answers without one
-  const playerUrl = (world: WorldId, player: PlayerId) => {
-    const w = foestatsWorld(world);
-    return `${BASE}/${w.server}/${w.world}/${player}`;
-  };
-  const answer = async (world: WorldId, player: PlayerId): Promise<FoestatsAnswer> => {
-    try {
-      const res = await fetch(playerUrl(world, player), {
-        credentials: 'omit',
-        headers: { accept: 'application/json' },
-      });
-      if (res.status === 404) return 'unknown';
-      if (!res.ok) return 'unreachable';
-      const snapshot = parsePlayer(JSON.parse(await res.text()));
-      return snapshot ? { snapshot } : 'unreachable';
-    } catch {
-      return 'unreachable';
-    }
-  };
-  return {
-    /** what foestats says about the player, in the domain model; a missing answer is `'unreachable'` */
-    async player(world: WorldId, player: PlayerId): Promise<FoestatsOutcome> {
-      return toFoestatsOutcome(world, player, await answer(world, player));
-    },
-  };
+/** a request with the key as bearer and without cookies */
+const request = (key: string): RequestInit => ({
+  credentials: 'omit',
+  headers: { accept: 'application/json', authorization: `Bearer ${key}` },
+});
+
+/** the key refused, or the daily limit of the key reached */
+const keyAnswer = (status: number) =>
+  status === 401 || status === 403 ? 'keyInvalid' : status === 429 ? 'limit' : undefined;
+
+// the histories (`/points-history`, `/battles-history`) needed a foestats session since 2026-10-28; whether the key
+// opens them again is not checked, only the daily snapshot is asked
+async function answer(fetch: FetchLike, key: string, world: WorldId, player: PlayerId): Promise<FoestatsAnswer> {
+  const w = foestatsWorld(world);
+  try {
+    const res = await fetch(`${API}/players/${w.server}/${w.world}/${player}`, request(key));
+    if (res.status === 404) return 'unknown';
+    const refused = keyAnswer(res.status);
+    if (refused) return refused;
+    if (!res.ok) return 'unreachable';
+    const snapshot = parsePlayer(JSON.parse(await res.text()));
+    return snapshot ? { snapshot } : 'unreachable';
+  } catch {
+    return 'unreachable';
+  }
 }
 
-export type FoestatsClient = ReturnType<typeof foestatsApi>;
+/** an empty or blank key is no key */
+export const usableKey = (key: string | undefined): string | undefined => key?.trim() || undefined;
+
+/**
+ * What foestats says about the player with `key`, in the domain model. Without a key nothing is sent: `'noKey'`. Never
+ * fails, a missing answer is `'unreachable'`.
+ */
+export async function foestatsPlayer(
+  fetch: FetchLike,
+  key: string | undefined,
+  world: WorldId,
+  player: PlayerId,
+): Promise<FoestatsOutcome> {
+  const usable = usableKey(key);
+  if (!usable) return 'noKey';
+  return toFoestatsOutcome(world, player, await answer(fetch, usable, world, player));
+}
+
+/**
+ * Whether foestats takes `key`: one request to the worlds of the region of `world` (`/api/worlds/us` answered 200 with a
+ * valid key on 2026-12-03). The region is the server part of `foestatsWorld`, an assumption like that one. Never fails.
+ */
+export async function checkFoestatsKey(
+  fetch: FetchLike,
+  key: string | undefined,
+  world: WorldId,
+): Promise<FoestatsKeyCheck> {
+  const usable = usableKey(key);
+  if (!usable) return 'noKey';
+  try {
+    const res = await fetch(`${API}/worlds/${foestatsWorld(world).server}`, request(usable));
+    const refused = keyAnswer(res.status);
+    if (refused) return refused === 'keyInvalid' ? 'invalid' : 'limit';
+    return res.ok ? 'valid' : 'unreachable';
+  } catch {
+    return 'unreachable';
+  }
+}

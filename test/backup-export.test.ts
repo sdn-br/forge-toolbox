@@ -4,6 +4,7 @@ import { openDb, type ToolboxDb } from '../src/background/db';
 import { type BackupSource, closeBackupSources, collectBackup, openBackupSources } from '../src/backup/collect';
 import { BACKUP_FORMAT, BACKUP_VERSION, backupFileName } from '../src/backup/format';
 import { gzipJson } from '../src/backup/gzip';
+import { FOESTATS_API_KEY } from '../src/shared/foestats';
 import { buildingDefId, eraId, playerId, worldId } from '../src/shared/ids';
 import type { FoughtBattle, KnownGreatBuilding, NotePage, Player } from '../src/shared/model';
 
@@ -215,6 +216,20 @@ describe('openBackupSources', () => {
       [de20, 1, 'Ich', { x: true }, [1]],
       [de20, 2, undefined, undefined, [2]],
     ]);
+  });
+
+  it('leaves out the foestats key, which is global and no setting of a profile', async () => {
+    const a = openDb('forge-toolbox:de20:1');
+    await a.battles.put(battle(de20, 1, 11));
+    a.close();
+
+    opened = await openBackupSources(
+      storage({ 'settings:de20:1': { 'foestats.fetch': 'foestats' }, [FOESTATS_API_KEY]: 'fdb_test' }),
+    );
+    const backup = await collectBackup(opened, 1000);
+
+    expect(backup.profiles[0]?.settings).toEqual({ 'foestats.fetch': 'foestats' });
+    expect(JSON.stringify(backup)).not.toContain('fdb_test');
   });
 
   it('adds one entry per world of the old database while it exists, with the old settings', async () => {

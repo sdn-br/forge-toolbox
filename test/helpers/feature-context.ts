@@ -115,7 +115,7 @@ export function featureContext(options: TestStoresOptions & { storage?: Record<s
   const kv = memoryKv();
   const settings = new Settings(kv);
   const ui = new UiState(memoryKv());
-  const { world, bus, stores, db, now } = testStores({ ...options, settings, ui });
+  const { world, bus, stores, db, now, global } = testStores({ ...options, settings, ui });
   const boxes = new Map<string, ReturnType<typeof recordingBox>>();
   const menuItems = new Map<string, MenuItem>();
   const marker = fakeMarkerLink();
@@ -174,6 +174,8 @@ export function featureContext(options: TestStoresOptions & { storage?: Record<s
     marker,
     storage,
     kv,
+    /** chrome.storage.local without a profile, with the foestats key */
+    global,
     db,
     copyStore,
     legacyStore,

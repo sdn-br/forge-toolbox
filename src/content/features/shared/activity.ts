@@ -3,6 +3,7 @@
 // shown.
 import type { DataSource } from '../../../shared/activity-source';
 import { foestatsDay } from '../../../shared/foestats';
+import type { FoestatsProblem } from '../../../shared/model';
 import { formatNumber, formatWhen, signed, type TextKey, t } from '../../core/texts';
 import { type Activity, playerActivity } from '../../domain/activity';
 import type { FoestatsRecord } from '../../stores/foestats';
@@ -31,9 +32,17 @@ const NAMES: Record<DataSource, { source: TextKey }> = {
   scoredb: { source: 'foestats.nameScoredb' },
 };
 
+/** the text of what stands in the way of asking foestats: no key, the key refused, the daily limit */
+const PROBLEMS: Record<FoestatsProblem, TextKey> = {
+  noKey: 'foestats.noKey',
+  keyInvalid: 'foestats.keyInvalid',
+  limit: 'foestats.limit',
+};
+
 /** why there is no activity to tell */
 function emptyText(record: FoestatsRecord, name: { source: string }): string {
   if (record.loading) return t('foestats.loading', name);
+  if (record.problem) return t(PROBLEMS[record.problem]);
   if (record.unknown) return t('foestats.unknown', name);
   if (record.unreachable) return t('foestats.unreachable', name);
   return t('foestats.noData', name);
@@ -87,7 +96,7 @@ export function activityVm(
       since !== undefined &&
         game &&
         t('foestats.game', { points: formatNumber(game.score), when: formatWhen(game.at, now) }),
-      record.unreachable && t('foestats.stale', name),
+      record.problem ? t(PROBLEMS[record.problem]) : record.unreachable && t('foestats.stale', name),
     ]
       .filter(Boolean)
       .join('\n'),

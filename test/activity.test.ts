@@ -145,6 +145,37 @@ describe('activityVm without days', () => {
   });
 });
 
+describe('activityVm when the key of the user stands in the way', () => {
+  const record = (problem: 'noKey' | 'keyInvalid' | 'limit', unreachable = false) => ({
+    days: [],
+    unreachable,
+    unknown: false,
+    loading: false,
+    problem,
+  });
+
+  it('tells the reason instead of the state of the site', () => {
+    const text = (problem: Parameters<typeof record>[0]) =>
+      activityVm(record(problem, true), '2026-10-22', 'foestats')?.text;
+    expect(text('noKey')).toBe('API-Schlüssel fehlt, einzutragen in den Einstellungen unter „Aktivität“');
+    expect(text('keyInvalid')).toBe('API-Schlüssel ungültig');
+    expect(text('limit')).toBe('Tageslimit bei foestats.com erreicht');
+  });
+
+  it('still tells that the days are loading', () => {
+    expect(activityVm({ ...record('noKey'), loading: true }, '2026-10-22', 'foestats')?.text).toBe(
+      'wird von foestats geladen …',
+    );
+  });
+
+  it('keeps the stored days on show and names the reason in the tooltip', () => {
+    const day = { world: worldId('de20'), player: playerId(1), date: '2026-10-22', points: 100, battles: 6 };
+    const vm = activityVm({ ...record('keyInvalid'), days: [day] }, '2026-10-22', 'foestats');
+    expect(vm?.text).toBe('noch keine Änderung bekannt');
+    expect(vm?.title).toBe('Punkte und Kämpfe, Stand 22.10.\nAPI-Schlüssel ungültig');
+  });
+});
+
 describe('activityVm with the score the game told', () => {
   const world = worldId('de20');
   const player = playerId(1);

@@ -1,9 +1,9 @@
 import type { HandlerDeps } from '../../background/handlers';
-import type { FetchLike } from '../../content/stores/foestats-api';
 import type { PlayerId, WorldId } from '../../shared/ids';
 import type { FoestatsOutcome } from '../../shared/model';
 import type { Handlers } from '../../shared/rpc';
 import { scoredbPlayerUrl } from '../../shared/scoredb';
+import type { FetchLike } from '../foestats/api';
 import type { ScoredbApi } from './contract';
 import { scoredbDays } from './page';
 
