@@ -59,6 +59,13 @@ export const DOUBLE_LOOT_ICON_PATH = '/city/gui/citymap_icons/citymap_icon_plund
 /** the game's icon of a unit class (`light_melee`, `heavy_melee`, `fast`, `short_ranged`, `long_ranged`) */
 export const unitClassIconPath = (unitClass: string): string => `/shared/icons/goods/unit_class_${unitClass}.png`;
 
+/** the icon of a resource by its id: coins (`money`), `supplies`, `medals` and every good (read from the game's index 2026-12-03) */
+export const resourceIconPath = (id: string): string => `/shared/icons/${id}.png`;
+
+/** the icons of the copper and the gold blueprint sets (read from the game's index 2026-12-03) */
+export const BLUEPRINT_COPPER_ICON_PATH = '/shared/icons/blueprint.png';
+export const BLUEPRINT_GOLD_ICON_PATH = '/shared/icons/blueprint_gold.png';
+
 /**
  * Where the image of a building may lie, by its `asset_id`, the likelier first. The game draws the sprite sheet
  * `spriteSheets.idle` of its iso entity table, whose name is the asset id with `SS_` after the first letter

@@ -44,6 +44,12 @@
 # (their bonuses since 2026-11-05) as a startup stub of the session player, and the metadata file of each named
 # definition, trimmed as in gb-defs plus maxTier. Player id 1000, name „Ich“.
 
+# Unlock costs: python3 -I scripts/make-fixture.py gb-unlock <recording.json> <out.json>
+# keeps the first BlueprintService.getGreatBuildingInventoryForGreatBuilding and the first
+# GreatBuildingsService.getUnlockCosts of the recording as they are (no personal data in them), with their request
+# data, and a startup stub of the session player (id 1000, name „Ich“) whose only building is that great building at
+# the max_level the inventory answer names. The recording has no startup, so the stub's level (max_level - 1) is made up.
+
 # Great building ranking: python3 -I scripts/make-fixture.py gb-ranking <recording.json> <out.json> [<more-recording.json> …]
 # keeps the RankingService answers of the ranking window: rows 20 to 37 of the first page the tab "Legendäre Bauwerke"
 # opens with (the own building among them), the first rows of the first getRanking page, of the first player search and
@@ -409,6 +415,28 @@ def gb_tiers_fixture(rec,out,ids):
       'defs':files}
     json.dump(fixture,open(out,'w'),indent=1,ensure_ascii=False)
 
+def gb_unlock_fixture(rec,out):
+    ME=1000
+    def first(method):
+        for r in rec:
+            if r['kind']!='json': continue
+            try: res=json.loads(r['response']); req=json.loads(r['request'] or '[]')
+            except (TypeError,ValueError): continue
+            if not isinstance(res,list): continue
+            reqs={(q.get('requestClass'),q.get('requestMethod')):q.get('requestData') for q in req if isinstance(q,dict)}
+            for e in res:
+                if isinstance(e,dict) and e.get('requestMethod')==method:
+                    return {'requestClass':e['requestClass'],'requestMethod':method,'requestData':reqs.get((e['requestClass'],method)),'responseData':e['responseData']}
+    inventory=first('getGreatBuildingInventoryForGreatBuilding'); costs=first('getUnlockCosts')
+    d=inventory['responseData']
+    assert costs['responseData']['cityEntityId']==d['cityentity_id'], 'the two answers are about different great buildings'
+    gb={'id':1769,'player_id':ME,'cityentity_id':d['cityentity_id'],'type':'greatbuilding','x':31,'connected':1,'level':d['max_level']-1,'max_level':d['max_level'],'__class__':'CityMapEntity'}
+    fixture={'note':'Unlock costs recorded on de10 2026-11-30: the blueprint inventory of the Arche (max_level 144) and the answer of getUnlockCosts as the game sent them, and a startup stub whose only building is the own Arche at that max_level (level 143 made up, the recording has no startup). Player anonymized (me 1000).',
+      'startup':[{'requestClass':'StartupService','requestMethod':'getData','requestData':None,'responseData':{
+        'user_data':{'player_id':ME,'user_name':'Ich','era':'VirtualFuture'},'city_map':{'gridId':'main','entities':[gb]}}}],
+      'inventory':inventory,'unlockCosts':costs}
+    json.dump(fixture,open(out,'w'),indent=1,ensure_ascii=False)
+
 def gb_level_up_fixture(rec,out,own):
     ME,OWNER=1000,1001
     entries=[]
@@ -747,6 +775,8 @@ if sys.argv[1]=='gb-contributions':
     gb_contributions_fixture(json.load(open(sys.argv[2])),sys.argv[3],int(sys.argv[4]) if len(sys.argv)>4 else 12); sys.exit()
 if sys.argv[1] in ('gb-own-level-up','gb-level-up'):
     gb_level_up_fixture(json.load(open(sys.argv[2])),sys.argv[3],sys.argv[1]=='gb-own-level-up'); sys.exit()
+if sys.argv[1]=='gb-unlock':
+    gb_unlock_fixture(json.load(open(sys.argv[2])),sys.argv[3]); sys.exit()
 if sys.argv[1]=='gb-tiers':
     gb_tiers_fixture(json.load(open(sys.argv[2])),sys.argv[3],sys.argv[4:]); sys.exit()
 if sys.argv[1]=='gb-defs':

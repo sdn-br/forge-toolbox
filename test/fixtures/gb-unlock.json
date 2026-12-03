@@ -1,0 +1,264 @@
+{
+  "note": "Unlock costs recorded on de10 2026-11-30: the blueprint inventory of the Arche (max_level 144) and the answer of getUnlockCosts as the game sent them, and a startup stub whose only building is the own Arche at that max_level (level 143 made up, the recording has no startup). Player anonymized (me 1000).",
+  "startup": [
+    {
+      "requestClass": "StartupService",
+      "requestMethod": "getData",
+      "requestData": null,
+      "responseData": {
+        "user_data": {
+          "player_id": 1000,
+          "user_name": "Ich",
+          "era": "VirtualFuture"
+        },
+        "city_map": {
+          "gridId": "main",
+          "entities": [
+            {
+              "id": 1769,
+              "player_id": 1000,
+              "cityentity_id": "X_FutureEra_Landmark1",
+              "type": "greatbuilding",
+              "x": 31,
+              "connected": 1,
+              "level": 143,
+              "max_level": 144,
+              "__class__": "CityMapEntity"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "inventory": {
+    "requestClass": "BlueprintService",
+    "requestMethod": "getGreatBuildingInventoryForGreatBuilding",
+    "requestData": ["X_FutureEra_Landmark1"],
+    "responseData": {
+      "cityentity_id": "X_FutureEra_Landmark1",
+      "name": "Die Arche",
+      "max_level": 144,
+      "blueprints": [
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "amount": 1891,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "copper"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 1,
+          "amount": 1814,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "copper"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 2,
+          "amount": 1819,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "copper"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 3,
+          "amount": 1941,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "copper"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 4,
+          "amount": 1881,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "copper"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 5,
+          "amount": 1991,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "copper"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 6,
+          "amount": 1890,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "copper"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 7,
+          "amount": 1813,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "copper"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 8,
+          "amount": 1935,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "copper"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "amount": 11,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "gold"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 1,
+          "amount": 17,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "gold"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 2,
+          "amount": 11,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "gold"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 3,
+          "amount": 8,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "gold"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 4,
+          "amount": 11,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "gold"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 5,
+          "amount": 17,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "gold"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 6,
+          "amount": 15,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "gold"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 7,
+          "amount": 5,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "gold"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        },
+        {
+          "building_id": "X_FutureEra_Landmark1",
+          "piece_number": 8,
+          "amount": 8,
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "gold"
+          },
+          "__class__": "GreatBuildingBlueprint"
+        }
+      ],
+      "__class__": "InventoryGreatBuilding"
+    }
+  },
+  "unlockCosts": {
+    "requestClass": "GreatBuildingsService",
+    "requestMethod": "getUnlockCosts",
+    "requestData": ["X_FutureEra_Landmark1"],
+    "responseData": {
+      "cityEntityId": "X_FutureEra_Landmark1",
+      "resourceCosts": {
+        "resources": {
+          "money": 2501429,
+          "supplies": 2501429,
+          "medals": 1250692,
+          "biogeochemical_data": 2116,
+          "purified_water": 2116,
+          "algae": 2116,
+          "superconductors": 2116,
+          "nanoparticles": 2116
+        },
+        "__class__": "Resources"
+      },
+      "blueprintCosts": [
+        {
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "copper"
+          },
+          "blueprintSetAmount": 3,
+          "__class__": "BlueprintUnlockCost"
+        },
+        {
+          "tier": {
+            "__enum__": "GreatBuildingTier",
+            "value": "gold"
+          },
+          "blueprintSetAmount": 2,
+          "__class__": "BlueprintUnlockCost"
+        }
+      ],
+      "__class__": "GreatBuildingUnlockCost"
+    }
+  }
+}

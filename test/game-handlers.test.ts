@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Ingestion } from '../src/content/core/ingestion';
 import { registerGameHandlers } from '../src/content/game/handlers';
-import { playerId } from '../src/shared/ids';
+import { eraId, playerId } from '../src/shared/ids';
 import contributions from './fixtures/gb-contributions.json';
 import levelUp from './fixtures/gb-level-up.json';
 import { testStores } from './helpers/stores';
@@ -85,6 +85,22 @@ describe('game handlers', () => {
     expect(catalog.resourceName('wine')).toBe('Wein');
     expect(catalog.goodEraName('wine')).toBe('BronzeAge');
     expect(catalog.goodEraName('money')).toBeUndefined();
+  });
+
+  it('lists the goods of an era in the order of the startup data', () => {
+    const { catalog, send } = setup();
+    send('StartupService', 'getData', {
+      user_data: { player_id: 7 },
+      goodsList: [
+        { id: 'wine', name: 'Wein', era: 'BronzeAge' },
+        { id: 'iron', name: 'Eisen', era: 'IronAge' },
+        { id: 'marble', name: 'Marmor', era: 'BronzeAge' },
+        { id: 'money', name: 'Münzen' },
+      ],
+    });
+    expect(catalog.goodsOfEra(eraId('BronzeAge'))).toEqual(['wine', 'marble']);
+    expect(catalog.goodsOfEra(eraId('IronAge'))).toEqual(['iron']);
+    expect(catalog.goodsOfEra(eraId('Unknown'))).toEqual([]);
   });
 
   it('takes the buildings in their new state from a harvest and a production start', () => {

@@ -14,12 +14,15 @@ import type { BuildingDefId, WorldId } from '../../shared/ids';
 import type { ToolboxBus } from '../core/events';
 import type { Call } from '../core/rpc';
 import shippedLevelCosts from '../data/gb-level-costs.json';
+import shippedUnlockCosts from '../data/gb-unlock-costs.json';
 import type { FactorChoice } from '../domain/gb-factor';
 import { type LevelCostFile, type LevelCosts, levelCosts } from '../domain/gb-level-cost';
+import type { UnlockCostFile } from '../domain/gb-unlock-cost';
 import type { GreatBuildingDef } from '../model/catalog';
 import { ArenaStore } from './arena';
 import { AssetStore } from './assets';
 import { BattleStore } from './battles';
+import { BlueprintStore } from './blueprints';
 import { type BuildingDefLoader, CatalogStore } from './catalog';
 import { CityStore } from './cities';
 import { FoestatsStore } from './foestats';
@@ -37,6 +40,7 @@ import { ResearchStore } from './research';
 import { ResourceStore } from './resources';
 import { SessionStore } from './session';
 import { ShieldStore } from './shields';
+import { UnlockCostStore } from './unlock-costs';
 
 export interface Stores {
   session: SessionStore;
@@ -58,6 +62,10 @@ export interface Stores {
   greatBuildings: GreatBuildingStore;
   /** the cost of each level of a great building of a type, from its definition and the costs shipped with the toolbox */
   gbLevelCosts: (type: BuildingDefId, gb: GreatBuildingDef) => LevelCosts;
+  /** what unlocking a level of a great building costs: shipped with the toolbox, and as the game said for the own ones */
+  gbUnlockCosts: UnlockCostStore;
+  /** the complete blueprint sets the player holds per great building type */
+  blueprints: BlueprintStore;
   playerBonuses: PlayerBonusStore;
   foestats: FoestatsStore;
   /** the factors and Ext the two own-share boxes share */
@@ -68,8 +76,8 @@ export interface Stores {
  * `call` reaches the persistence in the service worker; `defLoader` reads the cached building definitions (it translates
  * them, which the stores do not know how to); `view` holds the view choices and the single factor the shared state of
  * the own-share boxes rests on; `now` is the clock of the stores that keep times; `fetch` makes the requests to
- * foestats from the content script (ScoreDB goes through `call`). `shippedCosts` are the level costs shipped with the toolbox; tests pass their own, so
- * they see only the costs they bring.
+ * foestats from the content script (ScoreDB goes through `call`). `shippedCosts` are the level costs and
+ * `shippedUnlocks` the unlock costs shipped with the toolbox; tests pass their own, so they see only the costs they bring.
  */
 export function createStores(
   world: WorldId,
@@ -80,6 +88,7 @@ export function createStores(
   now: () => number = Date.now,
   fetch: FetchLike = (url, init) => globalThis.fetch(url, init),
   shippedCosts: LevelCostFile = shippedLevelCosts,
+  shippedUnlocks: UnlockCostFile = shippedUnlockCosts,
 ): Stores {
   const cities = new CityStore(bus);
   return {
@@ -99,6 +108,8 @@ export function createStores(
     notes: new NoteStore(bus, world, notePersistence(call), now),
     greatBuildings: new GreatBuildingStore(bus, world, greatBuildingPersistence(call), now),
     gbLevelCosts: (type, gb) => levelCosts(gb.levelCosts, shippedCosts[type]),
+    gbUnlockCosts: new UnlockCostStore(bus, shippedUnlocks),
+    blueprints: new BlueprintStore(bus),
     playerBonuses: new PlayerBonusStore(cities),
     foestats: new FoestatsStore(bus, world, foestatsPersistence(call), {
       foestats: foestatsApi(fetch),

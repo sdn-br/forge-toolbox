@@ -10,6 +10,10 @@
 - `ResourceService.getPlayerResources`, **unter Vorbehalt, nicht aufgezeichnet:** `responseData.resources` ersetzt den ganzen Bestand.
 - `OtherPlayerService.newEvent`, **unter Vorbehalt, nicht aufgezeichnet:** mit `type: trade_accepted`: Ein anderer Spieler hat ein eigenes Handelsangebot angenommen, `need.value` des Guts `need.good_id` kommt zum Bestand dazu. Nur, wenn der Bestand schon bekannt ist.
 
+## Blaupausen-Bestand
+
+`BlueprintService.getGreatBuildingInventoryForGreatBuilding` (Anfrage `[Typ-ID]`, aufgezeichnet 2026-11-30) kommt, wenn der Spieler „Stufe freischalten“ eines LGs öffnet, im Stapel vor `getUnlockCosts`. Die Antwort: `{ cityentity_id, name, max_level, blueprints: [{ building_id, piece_number?, amount, tier: { value: 'copper' | 'gold' } }] }`. Ein fehlendes `piece_number` ist Stück 0, ein Tier hat also die Stücke 0 bis 8. Der `BlueprintStore` (`src/content/stores/blueprints.ts`, nur im Speicher) hält je LG-Typ die vollständigen Sätze je Tier: das Minimum von `amount` über die Stücke 0 bis 8 dieses Tiers, 0 wenn eines der Stücke fehlt. Bis die Antwort für einen Typ kam, ist der Bestand unbekannt (`sets(type)` gibt `undefined`), das ist nicht 0. Beispiel der Aufnahme (Arche): Kupfer-Stücke 1891, 1814, 1819, 1941, 1881, 1991, 1890, 1813, 1935 ergeben 1813 Sätze, Gold 11, 17, 11, 8, 11, 17, 15, 5, 8 ergeben 5. Er meldet `gbBlueprints.changed`, nicht bei gleichem Bestand. Die Ressourcen-IDs in `getUnlockCosts` sind dieselben wie im Beutel (`money`, `supplies`, `medals`, Güter nach ID, geprüft 2026-11-18).
+
 ## Inventar
 
 Stand 2026-10-21. `InventoryService.getItems` kommt mit den Startdaten, eine Liste aller Gegenstände (in der Aufnahme 298). Je Eintrag (gesehen): `id` (Stapel im Inventar), `name`, `description`, `inStock`, `itemAssetName`, `item` (die Nutzlast, ihr `__class__` sagt, was der Gegenstand tut) und Felder für Tausch und Sortierung. Gesehene Klassen: `BuildingItemPayload`, `SelectionKitPayload`, `UpgradeKitPayload`, `FragmentItemPayload`, `BoostItemPayload`, `SpeedupPayload`, `RewardItemPayload`, `ForgePointPackagePayload`, dazu einzelne Kits.

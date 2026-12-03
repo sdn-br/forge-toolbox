@@ -102,6 +102,10 @@ export interface ToolboxEvents {
   'gbOwn.factorsChanged': { def?: string };
   /** the Ext of a building's level changed */
   'gbOwn.extChanged': { def: string; level: number };
+  /** the game said what unlocking a level of a great building type costs (`gbUnlockCosts.cost`) */
+  'gbUnlockCosts.changed': { type: BuildingDefId };
+  /** the blueprint sets the player holds of a great building type arrived or changed (`blueprints.sets`) */
+  'gbBlueprints.changed': { type: BuildingDefId };
 }
 
 export type ToolboxBus = EventBus<ToolboxEvents>;

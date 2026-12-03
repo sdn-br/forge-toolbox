@@ -107,6 +107,17 @@ export const ONE_FP = toggleDef({
   default: true,
 });
 
+/**
+ * the switch "Freischaltkosten" of the Powerleveln box: the traffic light column and the block of the unlock cost
+ * (Nutzer, 2026-12-03)
+ */
+export const UNLOCK_COSTS = toggleDef({
+  key: 'gbPower.unlockCosts',
+  group: 'gbOwn.title',
+  label: 'gbPower.unlockSetting',
+  default: true,
+});
+
 /** the factor of the settings, the single factor of the places of the own-share state; read lazily, on every call */
 export const singleFactor =
   (settings: Settings): (() => FactorChoice) =>

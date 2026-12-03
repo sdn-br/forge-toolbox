@@ -252,6 +252,11 @@ export class CatalogStore {
     for (const [id, era] of Object.entries(eras)) this.goodEras.set(id, era);
   }
 
+  /** the goods of an era, in the order of the startup data's `goodsList`; empty while the goods are not loaded */
+  goodsOfEra(era: EraId): string[] {
+    return [...this.goodEras].filter(([, e]) => e === era).map(([id]) => id);
+  }
+
   /** the name of a good's era, its id while the eras are not loaded; undefined for other resources */
   goodEraName(id: string): string | undefined {
     const era = this.goodEras.get(id);
