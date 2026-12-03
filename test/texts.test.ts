@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containsText, formatPrice, formatWhen, sameName, textFilter } from '../src/content/core/texts';
+import { containsText, formatPrice, formatShort, formatWhen, sameName, textFilter } from '../src/content/core/texts';
 
 describe('formatWhen', () => {
   const now = new Date(2026, 9, 19, 15, 0).getTime();
@@ -57,5 +57,18 @@ describe('sameName', () => {
     expect(sameName('Ärger', 'ärger')).toBe(true);
     expect(sameName('Bert', 'Berta')).toBe(false);
     expect(sameName(' Bert', 'Bert')).toBe(false);
+  });
+});
+
+describe('formatShort', () => {
+  it('keeps numbers below a million whole', () => {
+    expect(formatShort(999_999)).toBe('999.999');
+    expect(formatShort(0)).toBe('0');
+  });
+
+  it('shortens millions and billions to one decimal', () => {
+    expect(formatShort(2_500_000)).toBe('2,5 Mio.');
+    expect(formatShort(10_000_000)).toBe('10,0 Mio.');
+    expect(formatShort(9_600_000_000)).toBe('9,6 Mrd.');
   });
 });

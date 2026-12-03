@@ -800,6 +800,7 @@ export const de = {
   'cityMap.legendNow': 'Erweiterung jetzt setzbar',
   'cityMap.legendLater': 'Erweiterung später',
   'number.millions': '{n} Mio.',
+  'number.billions': '{n} Mrd.',
   'category.residential': 'Wohnhaus',
   'category.production': 'Produktion',
   'category.goods': 'Güter',

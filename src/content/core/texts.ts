@@ -50,6 +50,15 @@ const millionFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 
 /** "45 Mio.", "0,6 Mio." from 100.000 on, below that the whole number */
 export const formatPrice = (n: number) =>
   n >= 100_000 ? t('number.millions', { n: millionFormat.format(n / 1_000_000) }) : formatNumber(n);
+const shortFormat = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** "2,5 Mio.", "9,6 Mrd." from a million on, below that the whole number */
+export const formatShort = (n: number) =>
+  n >= 1_000_000_000
+    ? t('number.billions', { n: shortFormat.format(n / 1_000_000_000) })
+    : n >= 1_000_000
+      ? t('number.millions', { n: shortFormat.format(n / 1_000_000) })
+      : formatNumber(n);
 const dateTimeFormat = new Intl.DateTimeFormat('de-DE', {
   day: '2-digit',
   month: '2-digit',

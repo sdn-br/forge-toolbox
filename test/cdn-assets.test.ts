@@ -12,9 +12,12 @@ import { assetPersistence } from '../src/persistence/assets/client';
 import {
   type AssetIndex,
   assetUrl,
+  BLUEPRINT_COPPER_ICON_PATH,
+  BLUEPRINT_GOLD_ICON_PATH,
   buildingImagePaths,
   isCdnUrl,
   parseAssetIndex,
+  resourceIconPath,
   unitClassIconPath,
   unitPortraitPath,
 } from '../src/shared/cdn-assets';
@@ -269,5 +272,14 @@ describe('building images', () => {
     expect(buildingImage(lookup, known(), cup)).toBeUndefined();
     expect(buildingImage(lookup, both, buildingDefId('R_Unknown'))).toBeUndefined();
     expect(buildingImage(lookup, undefined, cup)).toBeUndefined();
+  });
+});
+
+describe('resource icon paths', () => {
+  it('names the icon of a resource by its id, and the two blueprint icons', () => {
+    expect(resourceIconPath('money')).toBe('/shared/icons/money.png');
+    expect(resourceIconPath('nanoparticles')).toBe('/shared/icons/nanoparticles.png');
+    expect(BLUEPRINT_COPPER_ICON_PATH).toBe('/shared/icons/blueprint.png');
+    expect(BLUEPRINT_GOLD_ICON_PATH).toBe('/shared/icons/blueprint_gold.png');
   });
 });
