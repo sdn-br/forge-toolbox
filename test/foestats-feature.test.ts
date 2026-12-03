@@ -226,16 +226,31 @@ describe('foestats key in the settings', () => {
     [429, 'Tageslimit erreicht', 'bad'],
     [503, 'nicht erreichbar', 'bad'],
   ])('checks a committed key once and shows the result of %i: %s', async (status, result, mark) => {
-    const { box, checks, enter, global } = await keySetup(status);
+    const { box, checks, enter, fetch, global } = await keySetup(status);
+    // the check waits until released, so the hourglass can be seen
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answer = fetch.getMockImplementation();
+    fetch.mockImplementation(async (url, init) => {
+      if (url.includes('/api/worlds/')) await gate;
+      if (!answer) throw new Error('no answer');
+      return answer(url, init);
+    });
     enter('fdb_other');
-    await vi.waitFor(() => expect(box.updates.some((u) => u.includes('wird geprüft …'))).toBe(true));
+    const checking = () => box.root.querySelector<HTMLElement>('label .key-status[data-status="checking"]');
+    await vi.waitFor(() => expect(checking()?.getAttribute('aria-label')).toBe('wird geprüft …'));
+    expect(checking()?.querySelector('svg')).not.toBeNull();
+    expect(checking()?.textContent?.trim()).toBe('');
+    release();
     // a mark in the field's line, the words in its tooltip
     const shown = () => box.root.querySelector<HTMLElement>('label .key-status[data-status]');
     await vi.waitFor(() => expect(shown()?.getAttribute('aria-label')).toBe(result));
     expect(shown()?.classList.contains(mark)).toBe(true);
     expect(shown()?.querySelector('svg')).not.toBeNull();
     expect(shown()?.textContent?.trim()).toBe('');
-    expect(box.text).not.toContain('wird geprüft');
+    expect(box.root.querySelector('[data-status="checking"]')).toBeNull();
     expect(checks()).toHaveLength(1);
     expect(checks()[0]?.[0]).toBe('https://api.forge-db.com/api/worlds/de');
     expect(checks()[0]?.[1].headers).toMatchObject({ authorization: 'Bearer fdb_other' });

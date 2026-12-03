@@ -21,15 +21,19 @@ const STATUS: Record<FoestatsKeyStatus, TextKey | undefined> = {
 
 /**
  * The result of the check beside the field, in its line: a check mark when the key works, a warning triangle when it
- * does not (the reason in the tooltip), the words while the check runs (Nutzer, 2026-12-03).
+ * does not, an hourglass while the check runs, the words in the tooltip (Nutzer, 2026-12-03).
  */
 function statusMark(status: FoestatsKeyStatus | undefined) {
   const text = status && STATUS[status];
   if (!status || !text) return '';
-  if (status === 'checking') return html` <span class="muted key-status">${t(text)}</span>`;
-  const ok = status === 'valid';
-  return html` <span class="key-status ${ok ? 'good' : 'bad'}" role="img" data-status=${status} data-tip=${t(text)}
-    aria-label=${t(text)}>${ok ? headerIcons.check : headerIcons.warning}</span>`;
+  const [mark, tone] =
+    status === 'checking'
+      ? [headerIcons.hourglass, 'muted']
+      : status === 'valid'
+        ? [headerIcons.check, 'good']
+        : [headerIcons.warning, 'bad'];
+  return html` <span class="key-status ${tone}" role="img" data-status=${status} data-tip=${t(text)}
+    aria-label=${t(text)}>${mark}</span>`;
 }
 
 /**

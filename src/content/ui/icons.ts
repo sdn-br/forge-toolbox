@@ -270,6 +270,10 @@ export const headerIcons = {
   guild: headerIcon(svg`<path d="M5 4h14v7.2c0 4.6-3 7.8-7 9.3-4-1.5-7-4.7-7-9.3Z"/>`),
   /** a clock: a promised payment, not paid yet */
   clock: headerIcon(svg`<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>`),
+  /** an hourglass: something is being checked or loaded */
+  hourglass: headerIcon(
+    svg`<path d="M6.5 3.5h11M6.5 20.5h11"/><path d="M7.5 3.5c0 4.5 4.5 5.5 4.5 8.5s-4.5 4-4.5 8.5M16.5 3.5c0 4.5-4.5 5.5-4.5 8.5s4.5 4 4.5 8.5"/><path class="acc" d="M10 18.6 12 16.8l2 1.8Z"/>`,
+  ),
   /** a warning triangle: danger */
   warning: headerIcon(svg`<path d="M12 3.5 21.5 20h-19Z"/><path d="M12 10v4.4M12 17.2v.3"/>`),
   /** an arrow up: the payment levels the building */
