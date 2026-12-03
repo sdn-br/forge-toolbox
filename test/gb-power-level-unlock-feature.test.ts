@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Ingestion } from '../src/content/core/ingestion';
 import { createGbOwnShareFeature } from '../src/content/features/gb-own-share';
 import { createGbPowerLevelFeature } from '../src/content/features/gb-power-level';
+import { UNLOCK_COSTS } from '../src/content/features/shared/settings';
 import { registerGameHandlers } from '../src/content/game/handlers';
 import type { ResourceId } from '../src/content/model/city';
 import { eraId } from '../src/shared/ids';
@@ -161,30 +162,146 @@ describe('Powerleveln: unlocking levels', () => {
     expect(t.lock(t.rows()[1])?.classList.contains('unlock-unknown')).toBe(true);
   });
 
-  it('sums the block under the table: cost, stock and shortfall over the locked levels', async () => {
+  /** the cell of the block under the head of a resource (its aria-label) in the row of that label */
+  const blockCell = (t: ReturnType<typeof setup>, resource: string, rowLabel: string) => {
+    const block = t.power.root.querySelector('.unlock-block');
+    const heads = [...(block?.querySelectorAll('tr:first-child th') ?? [])];
+    const at = heads.findIndex((th) => th.getAttribute('aria-label') === resource);
+    const tr = [...(block?.querySelectorAll('tr') ?? [])].find((r) => r.querySelector('td')?.textContent === rowLabel);
+    return tr?.querySelectorAll('td')[at];
+  };
+
+  it('puts the block between the head and the table, one column per resource, named by the range', async () => {
     const t = setup();
     t.send(unlock.unlockCosts as Entry, unlock.inventory as Entry);
     t.stock({ nanoparticles: 6000 });
     await t.open();
-    const block = t.power.root.querySelector('.unlock-block');
-    expect(block?.querySelector('h3')?.textContent).toBe('Freischalten 145 bis 147');
-    const line = (name: string) => {
-      const tr = [...(block?.querySelectorAll('tr') ?? [])].find((r) => r.querySelector('td')?.textContent === name);
-      return [...(tr?.querySelectorAll('td') ?? [])]
-        .map((td) => td.textContent)
-        .join(' ')
-        .trim();
-    };
+    const block = t.power.root.querySelector('.unlock-block') as Element;
+    const table = t.power.root.querySelector('table.power-level') as Element;
+    const levels = t.power.root.querySelector('.gb-levels') as Element;
+    expect(levels.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(block.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // nothing of the block is left under the sums, and it is outside the scrolling rows
+    expect(t.power.root.querySelectorAll('.unlock-block')).toHaveLength(1);
+    expect(block.closest('.power-win')).toBeNull();
+    const heads = [...block.querySelectorAll('tr:first-child th')];
+    expect(heads[0]?.textContent).toBe('145 bis 147');
+    expect(heads.slice(1).map((th) => th.getAttribute('aria-label'))).toEqual([
+      'Kupfer-Sätze',
+      'Gold-Sätze',
+      ...GOODS.map(NAME),
+      'Münzen',
+      'Vorräte',
+      'Medaillen',
+    ]);
+    expect([...block.querySelectorAll('tr')].slice(1).map((r) => r.querySelector('td')?.textContent)).toEqual([
+      'Benötigt',
+      'Vorhanden',
+      'Fehlt',
+    ]);
+  });
+
+  it('shows needed, held and missing, short numbers from a million on, a check where covered', async () => {
+    const t = setup();
+    t.send(unlock.unlockCosts as Entry, unlock.inventory as Entry);
+    t.stock({ nanoparticles: 6000 });
+    await t.open();
+    const text = (resource: string, row: string) => blockCell(t, resource, row)?.textContent?.trim();
     // 145 (game) + 146 + 147 (file)
-    expect(line('Münzen')).toBe('Münzen 8.601.429 9.000.000.000');
-    expect(line('Medaillen')).toBe('Medaillen 4.350.692 2.000.000 2.350.692');
-    expect(line('Güter')).toBe(
-      'Güter je 6.616 5.000 bis 6.000 Gut biog 1.616, Gut puri 1.616, Gut alga 1.616, Gut supe 1.616, Gut nano 616',
+    expect(text('Münzen', 'Benötigt')).toBe('8,6 Mio.');
+    expect(text('Münzen', 'Vorhanden')).toBe('9,0 Mrd.');
+    expect(text('Medaillen', 'Benötigt')).toBe('4,4 Mio.');
+    expect(text('Medaillen', 'Vorhanden')).toBe('2,0 Mio.');
+    expect(text('Medaillen', 'Fehlt')).toBe('2,4 Mio.');
+    expect(text(NAME('algae'), 'Benötigt')).toBe('6.616');
+    expect(text(NAME('algae'), 'Vorhanden')).toBe('5.000');
+    expect(text(NAME('algae'), 'Fehlt')).toBe('1.616');
+    expect(text(NAME('nanoparticles'), 'Fehlt')).toBe('616');
+    expect(text('Gold-Sätze', 'Benötigt')).toBe('8');
+    expect(text('Gold-Sätze', 'Fehlt')).toBe('3');
+    expect(blockCell(t, 'Gold-Sätze', 'Fehlt')?.classList.contains('short')).toBe(true);
+    // covered: the check icon in green, no number
+    const covered = blockCell(t, 'Münzen', 'Fehlt');
+    expect(covered?.textContent?.trim()).toBe('');
+    expect(covered?.querySelector('svg')).not.toBeNull();
+    expect(covered?.classList.contains('covered')).toBe(true);
+    expect(blockCell(t, 'Kupfer-Sätze', 'Fehlt')?.querySelector('svg')).not.toBeNull();
+  });
+
+  it('says unknown for a stock it does not know and shows nothing as missing', async () => {
+    const t = setup();
+    t.send(unlock.unlockCosts as Entry);
+    await t.open();
+    for (const resource of ['Münzen', 'Kupfer-Sätze', NAME('algae')]) {
+      expect(blockCell(t, resource, 'Vorhanden')?.textContent?.trim()).toBe('unbekannt');
+      expect(blockCell(t, resource, 'Fehlt')?.textContent?.trim()).toBe('');
+      expect(blockCell(t, resource, 'Fehlt')?.querySelector('svg')).toBeNull();
+    }
+  });
+
+  it('heads a column with the icon of the game and the name as tooltip and label', async () => {
+    const t = setup();
+    vi.spyOn(t.ctx.assets, 'url').mockImplementation((path) => `https://cdn.test/assets${path}`);
+    t.send(unlock.unlockCosts as Entry, unlock.inventory as Entry);
+    t.stock();
+    await t.open();
+    const head = (resource: string) =>
+      [...t.power.root.querySelectorAll('.unlock-block th')].find((th) => th.getAttribute('aria-label') === resource);
+    expect(head('Münzen')?.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.test/assets/shared/icons/money.png',
     );
-    expect(line('Kupfer-Sätze')).toBe('Kupfer-Sätze 9 1.813');
-    expect(line('Gold-Sätze')).toBe('Gold-Sätze 8 5 3');
-    // the block is part of the fixed footer, not of the scrolling rows
-    expect(block?.closest('.power-win')).toBeNull();
+    expect(head('Kupfer-Sätze')?.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.test/assets/shared/icons/blueprint.png',
+    );
+    expect(head('Gold-Sätze')?.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.test/assets/shared/icons/blueprint_gold.png',
+    );
+    expect(head(NAME('algae'))?.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.test/assets/shared/icons/algae.png',
+    );
+    expect(head('Münzen')?.getAttribute('data-tip')).toBe('Münzen');
+    expect(head('Münzen')?.textContent?.trim()).toBe('');
+  });
+
+  it('heads a column with a short name while the index gives no URL', async () => {
+    const t = setup();
+    t.send(unlock.unlockCosts as Entry, unlock.inventory as Entry);
+    t.stock();
+    await t.open();
+    const heads = [...t.power.root.querySelectorAll('.unlock-block th')].slice(1);
+    expect(heads.some((th) => th.querySelector('img'))).toBe(false);
+    const named = (resource: string) => heads.find((th) => th.getAttribute('aria-label') === resource);
+    expect(named('Münzen')?.textContent?.trim()).toBe('Münzen');
+    expect(named('Kupfer-Sätze')?.textContent?.trim()).toBe('Kupfer');
+    expect(named('Gold-Sätze')?.textContent?.trim()).toBe('Gold');
+    expect(named(NAME('algae'))?.textContent?.trim()).toBe(NAME('algae'));
+    expect(named('Münzen')?.getAttribute('data-tip')).toBe('Münzen');
+  });
+
+  it('has a switch, on by default and kept as a setting, that takes the column and the block away', async () => {
+    const t = setup();
+    t.send(unlock.unlockCosts as Entry, unlock.inventory as Entry);
+    t.stock();
+    await t.open();
+    const box = () => t.power.root.querySelector('.gb-levels input.unlock-switch') as HTMLInputElement;
+    expect(t.ctx.settings.of(UNLOCK_COSTS).get()).toBe(true);
+    expect(box().checked).toBe(true);
+    expect(box().getAttribute('aria-label')).toBe('Freischaltkosten');
+    box().checked = false;
+    box().dispatchEvent(new Event('change'));
+    await tick();
+    expect(t.ctx.settings.of(UNLOCK_COSTS).get()).toBe(false);
+    expect(t.ctx.settings.stored()?.[UNLOCK_COSTS.key]).toBe(false);
+    expect(box().checked).toBe(false);
+    expect(t.power.root.querySelector('.unlock-block')).toBeNull();
+    expect(t.power.root.querySelector('th.unlock')).toBeNull();
+    expect(t.lock(t.rows()[1])).toBeUndefined();
+    // the switch stays while the rest is gone, and on again brings both back
+    box().checked = true;
+    box().dispatchEvent(new Event('change'));
+    await tick();
+    expect(t.power.root.querySelector('.unlock-block')).not.toBeNull();
+    expect(t.power.root.querySelector('th.unlock')).not.toBeNull();
   });
 
   it('has neither column nor block while nothing is locked in the table, and follows the stock', async () => {

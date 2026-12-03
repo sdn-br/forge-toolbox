@@ -1,5 +1,5 @@
 import { html, type TemplateResult } from 'lit-html';
-import { formatNumber, t } from '../../core/texts';
+import { formatNumber, formatShort, t } from '../../core/texts';
 import type { UnlockShort, UnlockState } from '../../domain/gb-unlock-check';
 import type { UnlockCost } from '../../domain/gb-unlock-cost';
 import type { GreatBuildingTier } from '../../model/catalog';
@@ -10,7 +10,15 @@ import { headerIcons } from '../../ui/icons';
 import { keepKeys } from '../../ui/inputs';
 import { rowsIn, windowedRows } from '../../ui/windowed-rows';
 import { type FactorLevelActions, factorLevel, placeFactorField } from '../gb-own-share/factor-state';
-import { MAX_ROWS, type PayCell, type PowerLevelVm, type PowerRow, type UnlockBlock, VISIBLE_ROWS } from './view-model';
+import {
+  MAX_ROWS,
+  type PayCell,
+  type PowerLevelVm,
+  type PowerRow,
+  type UnlockBlock,
+  type UnlockColumn,
+  VISIBLE_ROWS,
+} from './view-model';
 
 export interface PowerLevelActions extends FactorActions, FactorLevelActions {
   /** the factor of one place, in percent */
@@ -20,6 +28,8 @@ export interface PowerLevelActions extends FactorActions, FactorLevelActions {
   setFrom(level: number | undefined): void;
   /** the last level; undefined takes 10 levels after the first */
   setTo(level: number | undefined): void;
+  /** the switch "Freischaltkosten": the traffic light column and the block */
+  setUnlock(on: boolean): void;
   /** copies a text; `id` names what was copied, so the box can say so for a moment */
   copy(text: string, id: string): void;
   /** moves the level rows by rows, down for positive; the owner keeps the offset inside the table */
@@ -48,7 +58,13 @@ export const tableEm = (places: number, harvest: boolean, unlock: boolean) =>
   widths(places, harvest, unlock).reduce((sum, w) => sum + w, 0);
 
 /** `copied` names what was copied a moment ago */
-export function powerLevelView(vm: PowerLevelVm, actions: PowerLevelActions, copied?: string) {
+/** `assetUrl` is the URL of a game image by its asset path; undefined while the index lacks it */
+export function powerLevelView(
+  vm: PowerLevelVm,
+  actions: PowerLevelActions,
+  copied?: string,
+  assetUrl: (path: string) => string | undefined = () => undefined,
+) {
   switch (vm.kind) {
     case 'none':
       return html`<p class="muted">${t('gbPower.none')}</p>`;
@@ -59,7 +75,7 @@ export function powerLevelView(vm: PowerLevelVm, actions: PowerLevelActions, cop
     case 'noDefinition':
       return html`<p class="gb-title">${vm.name}</p><p class="muted">${t('gbPower.noDefinition')}</p>`;
   }
-  return table(vm, actions, copied);
+  return table(vm, actions, copied, assetUrl);
 }
 
 const number = (n: number) => formatNumber(n);
@@ -109,7 +125,12 @@ function levelRows(vm: TableVm, cols: number[], actions: PowerLevelActions, copi
   return windowedRows({ cls: 'power-win', table, window: vm.window, scroll: actions.scroll });
 }
 
-function table(vm: TableVm, actions: PowerLevelActions, copied?: string) {
+function table(
+  vm: TableVm,
+  actions: PowerLevelActions,
+  copied: string | undefined,
+  assetUrl: (path: string) => string | undefined,
+) {
   const cols = widths(vm.places, vm.harvestColumn, vm.unlock !== undefined);
   return html`<p class="gb-title">${vm.name}</p>
     ${factorBar(vm.factorButtons, vm.factor, actions, vm.tier, factorLevel(vm.factorState, actions))}
@@ -117,7 +138,10 @@ function table(vm: TableVm, actions: PowerLevelActions, copied?: string) {
       ${levelField(t('gbPower.from'), t('gbPower.fromHint'), vm.from, vm.current, actions.setFrom)}
       ${levelField(t('gbPower.to'), t('gbPower.toHint'), vm.to, vm.from + 1, actions.setTo)}
       <span class="muted">(${t('gbPower.max', { max: MAX_ROWS })})</span>
+      <label><input type="checkbox" class="unlock-switch" aria-label=${t('gbPower.unlockSetting')} .checked=${vm.showUnlock}
+        @change=${(e: Event) => actions.setUnlock((e.target as HTMLInputElement).checked)} />${t('gbPower.unlockSetting')}</label>
     </div>
+    ${vm.unlock ? unlockBlock(vm.unlock, assetUrl) : ''}
     ${levelRows(vm, cols, actions, copied)}
     ${vm.endsAt === undefined ? '' : html`<p class="muted">${t('gbPower.endsAt', { level: vm.endsAt })}</p>`}
     <p class="gb-me">${
@@ -128,8 +152,7 @@ function table(vm: TableVm, actions: PowerLevelActions, copied?: string) {
             net: number(vm.totals.net),
           })
         : t('gbPower.totalsOwnOnly', { own: number(vm.totals.ownShare) })
-    }</p>
-    ${vm.unlock ? unlockBlock(vm.unlock) : ''}`;
+    }</p>`;
 }
 
 function payCell(p: PayCell | undefined) {
@@ -227,38 +250,57 @@ function unlockCell(r: PowerRow, block: UnlockBlock) {
   return html`<td class=${`unlock unlock-${u.state}${u.shipped ? ' estimate' : ''}`} data-tip=${tip} aria-label=${tip}>${u.shipped ? '≈ ' : ''}${stateIcon(u.state)}</td>`;
 }
 
-/** cost, stock and shortfall of the whole locked range, one line per resource */
-function unlockBlock(u: UnlockBlock) {
-  const { resources, sets } = u.stock;
+/** the name of a column: the tooltip and the label of its head */
+function columnName(c: UnlockColumn): string {
+  switch (c.kind) {
+    case 'copper':
+      return t('gbPower.unlockCopperSets');
+    case 'gold':
+      return t('gbPower.unlockGoldSets');
+    case 'money':
+      return t('resource.money');
+    case 'supplies':
+      return t('resource.supplies');
+    case 'medals':
+      return t('resource.medals');
+    case 'good':
+      return c.name ?? '';
+  }
+}
+
+/** the text of a head while the icon is not there: the short name */
+function columnShort(c: UnlockColumn): string {
+  return c.kind === 'copper'
+    ? t('gbPower.unlockCopperShort')
+    : c.kind === 'gold'
+      ? t('gbPower.unlockGoldShort')
+      : columnName(c);
+}
+
+function columnHead(c: UnlockColumn, assetUrl: (path: string) => string | undefined) {
+  const name = columnName(c);
+  const url = assetUrl(c.icon);
+  return html`<th class="res" data-tip=${name} aria-label=${name}>${
+    url
+      ? html`<img class="res-icon" src=${url} alt="" width="16" height="16" referrerpolicy="no-referrer" />`
+      : columnShort(c)
+  }</th>`;
+}
+
+const covered = (c: UnlockColumn) => c.stock !== undefined && c.missing === 0;
+
+/** The unlock cost of the locked levels of the table above it: one column per resource, rows needed, held, missing. */
+function unlockBlock(u: UnlockBlock, assetUrl: (path: string) => string | undefined) {
   const unknown = t('gbPower.unlockUnknown');
-  const line = (label: string, cost: string, stock: string, short: unknown) =>
-    html`<tr><td>${label}</td><td class="num">${cost}</td><td class="num">${stock}</td><td class="num short">${short}</td></tr>`;
-  const plain = (label: string, cost: number, stock: number | undefined, missing: number) =>
-    line(label, number(cost), stock === undefined ? unknown : number(stock), missing > 0 ? number(missing) : '');
-  const amounts = resources?.goods.map((g) => g.amount) ?? [];
-  const lowest = Math.min(...amounts);
-  const highest = Math.max(...amounts);
-  const goodsStock =
-    amounts.length === 0
-      ? unknown
-      : lowest === highest
-        ? number(lowest)
-        : t('gbPower.unlockRange', { min: number(lowest), max: number(highest) });
   return html`<div class="unlock-block">
-    <h3>${t('gbPower.unlockBlock', { from: u.first, to: u.last })}</h3>
     <table class="gb-table">
-      <tr><th></th><th class="num">${t('gbPower.unlockCostCol')}</th><th class="num">${t('gbPower.unlockStockCol')}</th><th class="num">${t('gbPower.unlockShortCol')}</th></tr>
-      ${plain(t('resource.money'), u.total.money, resources?.money, u.short.money)}
-      ${plain(t('resource.supplies'), u.total.supplies, resources?.supplies, u.short.supplies)}
-      ${plain(t('resource.medals'), u.total.medals, resources?.medals, u.short.medals)}
-      ${line(
-        t('gbPower.unlockGoods'),
-        t('gbPower.unlockEach', { n: number(u.total.goodsEach) }),
-        goodsStock,
-        u.short.goods.map((g) => `${g.name} ${number(g.amount)}`).join(', '),
-      )}
-      ${plain(t('gbPower.unlockCopperSets'), u.total.copperSets, sets?.copper, u.short.copperSets)}
-      ${plain(t('gbPower.unlockGoldSets'), u.total.goldSets, sets?.gold, u.short.goldSets)}
+      <tr><th>${t('gbPower.unlockRange', { from: u.first, to: u.last })}</th>${u.columns.map((c) => columnHead(c, assetUrl))}</tr>
+      <tr><td>${t('gbPower.unlockNeeded')}</td>${u.columns.map((c) => html`<td class="num">${formatShort(c.needed)}</td>`)}</tr>
+      <tr><td>${t('gbPower.unlockHeld')}</td>${u.columns.map((c) => html`<td class="num">${c.stock === undefined ? unknown : formatShort(c.stock)}</td>`)}</tr>
+      <tr><td>${t('gbPower.unlockShortRow')}</td>${u.columns.map(
+        (c) =>
+          html`<td class=${`num ${covered(c) ? 'covered' : 'short'}`}>${covered(c) ? headerIcons.check : c.missing > 0 ? formatShort(c.missing) : ''}</td>`,
+      )}</tr>
     </table>
   </div>`;
 }

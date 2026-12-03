@@ -1,13 +1,14 @@
 import { type BuildingDefId, eraId } from '../../../shared/ids';
 import type { Feature } from '../../core/feature';
 import { logError } from '../../core/log';
+import { saveSetting } from '../../core/settings';
 import { t } from '../../core/texts';
 import type { UnlockStock } from '../../domain/gb-unlock-check';
 import type { ResourceId } from '../../model/city';
 import type { Construction } from '../../model/great-building';
 import { COPY_PLAYER, copyBuildingKey, readCopyOptions } from '../gb-own-share/copy-text';
 import { ownArcBonus, SECURE, TRUST, viewFlag } from '../shared/gb-own-view';
-import { ARC_BUTTON, FACTOR_BUTTONS, FACTOR_BUTTONS_GOLD, ONE_FP } from '../shared/settings';
+import { ARC_BUTTON, FACTOR_BUTTONS, FACTOR_BUTTONS_GOLD, ONE_FP, UNLOCK_COSTS } from '../shared/settings';
 import { powerLevelCss } from './styles';
 import { powerLevelView, tableEm } from './view';
 import { clampScroll, powerLevelViewModel, VISIBLE_ROWS } from './view-model';
@@ -37,6 +38,7 @@ export function createGbPowerLevelFeature(
   return {
     id: 'gbPowerLevel',
     setup(ctx) {
+      const unlockSwitch = ctx.settings.register(UNLOCK_COSTS);
       /** the last own construction opened, as in the Eigenanteil box; a foreign one does not replace it */
       let shown: Construction | undefined;
       let from: number | undefined;
@@ -46,10 +48,14 @@ export function createGbPowerLevelFeature(
       let copied: string | undefined;
       let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
+      /** the ids of the five goods of the era of a building */
+      const goodsOf = (def: BuildingDefId): string[] => {
+        const era = ctx.catalog.get(def)?.greatBuilding?.era;
+        return era ? ctx.catalog.goodsOfEra(eraId(era)) : [];
+      };
       /** the stock towards unlocking: coins, supplies, medals and the five goods of the era, and the blueprint sets */
       const unlockStock = (def: BuildingDefId | undefined): UnlockStock => {
-        const era = def && ctx.catalog.get(def)?.greatBuilding?.era;
-        const goods = era ? ctx.catalog.goodsOfEra(eraId(era)) : [];
+        const goods = def ? goodsOf(def) : [];
         const name = (id: string) => ctx.catalog.resourceName(id) ?? id;
         return {
           goodNames: goods.map(name),
@@ -75,6 +81,8 @@ export function createGbPowerLevelFeature(
           levelCosts: ctx.gbLevelCosts,
           unlockCost: def && ((level) => ctx.gbUnlockCosts.cost(def, level)),
           unlockStock: unlockStock(def),
+          goodIds: def ? goodsOf(def) : [],
+          showUnlock: unlockSwitch.get(),
           factors: ctx.gbOwn.state(def ?? ''),
           factorButtons: ctx.settings.of(FACTOR_BUTTONS).get(),
           factorButtonsGold: ctx.settings.of(FACTOR_BUTTONS_GOLD).get(),
@@ -126,6 +134,7 @@ export function createGbPowerLevelFeature(
                 top = 0;
                 box.update();
               },
+              setUnlock: (on) => saveSetting(unlockSwitch, on),
               setTo: (level) => {
                 to = level;
                 top = 0;
@@ -151,6 +160,7 @@ export function createGbPowerLevelFeature(
               },
             },
             copied,
+            (path) => ctx.assets.url(path),
           ),
       });
 
@@ -177,6 +187,8 @@ export function createGbPowerLevelFeature(
         if (follow()) box.update();
       });
       ctx.bus.on('catalog.updated', () => box.update());
+      // the index of the game's images arrived: the icons of the block
+      ctx.bus.on('assets.loaded', () => box.update());
       // the game said what a level costs, or what the player holds
       ctx.bus.on('gbUnlockCosts.changed', () => box.update());
       ctx.bus.on('gbBlueprints.changed', () => box.update());

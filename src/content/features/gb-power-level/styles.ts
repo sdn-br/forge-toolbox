@@ -13,8 +13,15 @@ td.unlock svg { width: 14px; height: 14px; vertical-align: middle; }
 td.unlock-ok { color: var(--good); }
 td.unlock-short { color: var(--bad); }
 td.unlock-unknown { color: var(--warn); }
+/* the cost block between the head and the table, centred; the table is as wide as its content */
 .unlock-block { margin: 6px 0; }
-.unlock-block h3 { margin: 0 0 4px; font-size: 1em; }
+.unlock-block table.gb-table { width: auto; margin: 0 auto; }
+.unlock-block th, .unlock-block td { padding: 2px 7px; text-align: right; }
+.unlock-block th.res { text-align: center; }
+.unlock-block th:first-child, .unlock-block td:first-child { text-align: left; }
 .unlock-block td.short { color: var(--bad); }
+.unlock-block td.covered { color: var(--good); }
+.unlock-block svg { width: 14px; height: 14px; vertical-align: middle; }
+.unlock-block img.res-icon { width: 16px; height: 16px; vertical-align: middle; }
 .gb-levels input.span { width: 4.5em; }
 `;

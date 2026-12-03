@@ -500,4 +500,70 @@ describe('unlocking the locked levels', () => {
       stock: rich,
     });
   });
+
+  describe('the block of the unlock cost', () => {
+    const IDS = ['ga', 'gb', 'gc', 'gd', 'ge'];
+    const block = (change: Partial<PowerLevelInputs> = {}) => {
+      const b = unlock({ goodIds: IDS, ...change }).unlock;
+      if (!b) throw new Error('no block');
+      return b;
+    };
+
+    it('has one column per resource: copper sets, gold sets, the goods of the era, coins, supplies, medals', () => {
+      expect(block().columns.map((c) => [c.kind, c.icon, c.needed])).toEqual([
+        ['copper', '/shared/icons/blueprint.png', 4],
+        ['gold', '/shared/icons/blueprint_gold.png', 0],
+        ...IDS.map((id) => ['good', `/shared/icons/${id}.png`, 40]),
+        ['money', '/shared/icons/money.png', 109 + 110 + 111 + 112],
+        ['supplies', '/shared/icons/supplies.png', 400],
+        ['medals', '/shared/icons/medals.png', 200],
+      ]);
+      expect(
+        block()
+          .columns.filter((c) => c.kind === 'good')
+          .map((c) => c.name),
+      ).toEqual(NAMES);
+    });
+
+    it('holds the stock and the shortfall of each column; covered has none', () => {
+      const resources = rich.resources as NonNullable<UnlockStock['resources']>;
+      const goods = resources.goods.map((g, i) => (i === 2 ? { ...g, amount: 15 } : g));
+      const columns = block({
+        unlockStock: { ...rich, resources: { ...resources, money: 400, goods }, sets: { copper: 1, gold: 0 } },
+      }).columns;
+      const at = (kind: string, n = 0) => columns.filter((c) => c.kind === kind)[n];
+      expect(at('money')).toMatchObject({ stock: 400, missing: 42 });
+      expect(at('supplies')).toMatchObject({ stock: 1e6, missing: 0 });
+      expect(at('copper')).toMatchObject({ stock: 1, missing: 3 });
+      // a gold set cost of 0 is covered by 0
+      expect(at('gold')).toMatchObject({ stock: 0, missing: 0 });
+      expect(at('good', 2)).toMatchObject({ stock: 15, missing: 25 });
+      expect(at('good', 3)).toMatchObject({ stock: 1e6, missing: 0 });
+    });
+
+    it('has an unknown stock without a shortfall', () => {
+      const columns = block({ unlockStock: { goodNames: NAMES } }).columns;
+      expect(columns.every((c) => c.stock === undefined && c.missing === 0)).toBe(true);
+      const sets = block({ unlockStock: { ...rich, resources: undefined } }).columns;
+      expect(sets.find((c) => c.kind === 'money')?.stock).toBeUndefined();
+      expect(sets.find((c) => c.kind === 'copper')?.stock).toBe(10);
+    });
+
+    it('has no good columns while the goods of the era are not loaded', () => {
+      expect(block({ unlockStock: { goodNames: [] }, goodIds: [] }).columns.map((c) => c.kind)).toEqual([
+        'copper',
+        'gold',
+        'money',
+        'supplies',
+        'medals',
+      ]);
+    });
+
+    it('is on by default and gone with the switch off, with the column of the rows', () => {
+      expect(unlock().unlock).toBeDefined();
+      const off = unlock({ showUnlock: false });
+      expect(off.unlock).toBeUndefined();
+      expect(off.rows.every((r) => r.unlock === undefined)).toBe(true);
+    });
+  });
 });

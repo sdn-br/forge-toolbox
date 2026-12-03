@@ -1,3 +1,4 @@
+import { BLUEPRINT_COPPER_ICON_PATH, BLUEPRINT_GOLD_ICON_PATH, resourceIconPath } from '../../../shared/cdn-assets';
 import type { BuildingDefId } from '../../../shared/ids';
 import { clamp } from '../../../shared/math';
 import type { ArcBonus } from '../../domain/arc-bonus';
@@ -58,6 +59,10 @@ export interface PowerLevelInputs {
   unlockCost?(level: number): LevelUnlockCost | undefined;
   /** what the player holds towards unlocking; nothing known when missing */
   unlockStock?: UnlockStock;
+  /** the ids of the five goods of the era of the building, in the order of `unlockStock.goodNames`; for their icons */
+  goodIds?: string[];
+  /** the switch "Freischaltkosten": the traffic light column and the block show; on when missing */
+  showUnlock?: boolean;
   /** the first and the last level of the table; missing ones take the open level and 10 more */
   from?: number;
   to?: number;
@@ -103,8 +108,23 @@ export interface RowUnlock extends UnlockCheck {
   shipped?: UnlockCost;
 }
 
-/** The block under the table: the unlock cost over the locked levels of the table. */
+/** One column of the block: a resource with what the locked levels need, what the player holds and what is missing. */
+export interface UnlockColumn {
+  kind: 'copper' | 'gold' | 'good' | 'money' | 'supplies' | 'medals';
+  /** the name of a good; the other kinds are named by the view */
+  name?: string;
+  /** the asset path of the icon of the game */
+  icon: string;
+  needed: number;
+  /** undefined while it is unknown */
+  stock?: number;
+  /** 0 where it is covered or the stock is unknown */
+  missing: number;
+}
+
+/** The block above the table: the unlock cost over the locked levels of the table, one column per resource. */
 export interface UnlockBlock extends UnlockCheck {
+  columns: UnlockColumn[];
   /** the first locked level and the last one the cost is known for */
   first: number;
   last: number;
@@ -141,7 +161,9 @@ export type PowerLevelVm =
       rows: PowerRow[];
       /** the level rows in view */
       window: RowWindow;
-      /** the unlock column and block: there is a locked row with a known unlock cost */
+      /** the switch "Freischaltkosten" */
+      showUnlock: boolean;
+      /** the unlock column and block: the switch is on and there is a locked row with a known unlock cost */
       unlock?: UnlockBlock;
       /** the table ends before `to`: nothing is known about the reward of this level */
       endsAt?: number;
@@ -222,7 +244,7 @@ export function powerLevelViewModel(input: PowerLevelInputs): PowerLevelVm {
     const own = levels[r.level - firstLocked + 1];
     return { ...checkUnlock(total, stock), total, ...(own?.shipped && { shipped: own.shipped }) };
   };
-  const unlocks = plan.rows.map(unlockAt);
+  const unlocks = plan.rows.map((r) => (input.showUnlock === false ? undefined : unlockAt(r)));
   const rows = plan.rows.map<PowerRow>((r, i) => ({
     level: r.level,
     next: r.level + 1,
@@ -247,6 +269,7 @@ export function powerLevelViewModel(input: PowerLevelInputs): PowerLevelVm {
   const unlock: UnlockBlock | undefined = lastUnlock?.unlock && {
     first: firstLocked,
     last: lastUnlock.next,
+    columns: unlockColumns(lastUnlock.unlock.total, stock, input.goodIds ?? []),
     total: lastUnlock.unlock.total,
     state: lastUnlock.unlock.state,
     short: lastUnlock.unlock.short,
@@ -274,12 +297,42 @@ export function powerLevelViewModel(input: PowerLevelInputs): PowerLevelVm {
       arc: c.arc && arcBonus !== undefined,
     })),
     harvestColumn,
+    showUnlock: input.showUnlock !== false,
     rows,
     ...(unlock && { unlock }),
     window: rowWindow(input.top ?? 0, rows.length, VISIBLE_ROWS),
     ...(plan.endsAt !== undefined && { endsAt: plan.endsAt }),
     totals: plan.totals,
   };
+}
+
+/** the columns of the block in order: copper sets, gold sets, the goods of the era, coins, supplies, medals */
+function unlockColumns(total: UnlockCost, stock: UnlockStock, goodIds: string[]): UnlockColumn[] {
+  const column = (
+    kind: UnlockColumn['kind'],
+    icon: string,
+    needed: number,
+    held: number | undefined,
+    name?: string,
+  ): UnlockColumn => ({
+    kind,
+    ...(name !== undefined && { name }),
+    icon,
+    needed,
+    ...(held !== undefined && { stock: held }),
+    missing: held === undefined ? 0 : Math.max(0, needed - held),
+  });
+  const { resources, sets } = stock;
+  return [
+    column('copper', BLUEPRINT_COPPER_ICON_PATH, total.copperSets, sets?.copper),
+    column('gold', BLUEPRINT_GOLD_ICON_PATH, total.goldSets, sets?.gold),
+    ...goodIds.map((id, i) =>
+      column('good', resourceIconPath(id), total.goodsEach, resources?.goods[i]?.amount, stock.goodNames[i] ?? id),
+    ),
+    column('money', resourceIconPath('money'), total.money, resources?.money),
+    column('supplies', resourceIconPath('supplies'), total.supplies, resources?.supplies),
+    column('medals', resourceIconPath('medals'), total.medals, resources?.medals),
+  ];
 }
 
 /** the payment per place as the Eigenanteil box shows under „Einzahlen“: none where a holder keeps the place */
