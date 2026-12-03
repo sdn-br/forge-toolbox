@@ -74,6 +74,7 @@ describe('foestatsPlayer', () => {
     expect(fetch.mock.calls[0]?.[0]).toBe('https://api.forge-db.com/api/players/de/de20/4711');
     expect(fetch.mock.calls[0]?.[1]).toMatchObject({
       credentials: 'omit',
+      cache: 'no-store',
       headers: { authorization: 'Bearer fdb_test' },
     });
   });
@@ -109,13 +110,15 @@ describe('checkFoestatsKey', () => {
   const KEY = 'fdb_test';
   const answer = (status: number) => vi.fn<FetchLike>(async () => response(status, '{}'));
 
-  it('asks the worlds of the region of the world with the key as bearer, without cookies', async () => {
+  // the API allows caching for 30 minutes and varies by encoding only: from the browser cache any key answered 200
+  it('asks the worlds of the region of the world with the key as bearer, without cookies, past the cache', async () => {
     const fetch = answer(200);
     expect(await checkFoestatsKey(fetch, KEY, worldId('de20'))).toBe('valid');
     expect(fetch).toHaveBeenCalledWith(
       'https://api.forge-db.com/api/worlds/de',
       expect.objectContaining({
         credentials: 'omit',
+        cache: 'no-store',
         headers: expect.objectContaining({ authorization: 'Bearer fdb_test' }),
       }),
     );

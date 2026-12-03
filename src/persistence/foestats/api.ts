@@ -115,8 +115,11 @@ export function toFoestatsOutcome(world: WorldId, player: PlayerId, answer: Foes
 }
 
 /** a request with the key as bearer and without cookies */
+// past the browser cache: the API allows caching for 30 minutes (`cache-control: public, max-age=1800`) and varies by
+// encoding only, so a cached answer came back for any other key (seen 2026-12-03 in the check of the key)
 const request = (key: string): RequestInit => ({
   credentials: 'omit',
+  cache: 'no-store',
   headers: { accept: 'application/json', authorization: `Bearer ${key}` },
 });
 
