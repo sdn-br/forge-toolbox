@@ -1,6 +1,9 @@
+import { type BuildingDefId, eraId } from '../../../shared/ids';
 import type { Feature } from '../../core/feature';
 import { logError } from '../../core/log';
 import { t } from '../../core/texts';
+import type { UnlockStock } from '../../domain/gb-unlock-check';
+import type { ResourceId } from '../../model/city';
 import type { Construction } from '../../model/great-building';
 import { COPY_PLAYER, copyBuildingKey, readCopyOptions } from '../gb-own-share/copy-text';
 import { ownArcBonus, SECURE, TRUST, viewFlag } from '../shared/gb-own-view';
@@ -43,6 +46,26 @@ export function createGbPowerLevelFeature(
       let copied: string | undefined;
       let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
+      /** the stock towards unlocking: coins, supplies, medals and the five goods of the era, and the blueprint sets */
+      const unlockStock = (def: BuildingDefId | undefined): UnlockStock => {
+        const era = def && ctx.catalog.get(def)?.greatBuilding?.era;
+        const goods = era ? ctx.catalog.goodsOfEra(eraId(era)) : [];
+        const name = (id: string) => ctx.catalog.resourceName(id) ?? id;
+        return {
+          goodNames: goods.map(name),
+          // without the five goods the stock cannot be told either
+          ...(ctx.resources.known &&
+            goods.length > 0 && {
+              resources: {
+                money: ctx.resources.amount('money'),
+                supplies: ctx.resources.amount('supplies'),
+                medals: ctx.resources.amount('medals'),
+                goods: goods.map((id) => ({ name: name(id), amount: ctx.resources.amount(id as ResourceId) })),
+              },
+            }),
+          ...(def && ctx.blueprints.sets(def) && { sets: ctx.blueprints.sets(def) }),
+        };
+      };
       const vm = () => {
         const def = shown?.entity?.def;
         return powerLevelViewModel({
@@ -50,6 +73,8 @@ export function createGbPowerLevelFeature(
           greatBuildingName: (id) => ctx.catalog.greatBuildingName(id),
           greatBuilding: (id) => ctx.catalog.get(id)?.greatBuilding,
           levelCosts: ctx.gbLevelCosts,
+          unlockCost: def && ((level) => ctx.gbUnlockCosts.cost(def, level)),
+          unlockStock: unlockStock(def),
           factors: ctx.gbOwn.state(def ?? ''),
           factorButtons: ctx.settings.of(FACTOR_BUTTONS).get(),
           factorButtonsGold: ctx.settings.of(FACTOR_BUTTONS_GOLD).get(),
@@ -81,7 +106,10 @@ export function createGbPowerLevelFeature(
           const v = vm();
           if (v.kind !== 'table') return MIN_WIDTH;
           const nav = v.rows.length > VISIBLE_ROWS ? NAV_EXTRA : 0;
-          return Math.max(MIN_WIDTH, Math.ceil(tableEm(v.places, v.harvestColumn) * FONT_PX) + BODY_EXTRA + nav);
+          return Math.max(
+            MIN_WIDTH,
+            Math.ceil(tableEm(v.places, v.harvestColumn, v.unlock !== undefined) * FONT_PX) + BODY_EXTRA + nav,
+          );
         },
         render: () =>
           powerLevelView(
@@ -149,6 +177,10 @@ export function createGbPowerLevelFeature(
         if (follow()) box.update();
       });
       ctx.bus.on('catalog.updated', () => box.update());
+      // the game said what a level costs, or what the player holds
+      ctx.bus.on('gbUnlockCosts.changed', () => box.update());
+      ctx.bus.on('gbBlueprints.changed', () => box.update());
+      ctx.bus.on('resources.changed', () => box.update());
       ctx.settings.onChange(() => box.update());
     },
   };

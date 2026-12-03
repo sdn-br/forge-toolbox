@@ -7,6 +7,8 @@ import { type LevelCosts, levelCosts } from '../../domain/gb-level-cost';
 import type { OwnShareCalc } from '../../domain/gb-own-share';
 import { powerLevelPlan } from '../../domain/gb-power-level';
 import { levelTier, rewardTier, tierPlaces } from '../../domain/gb-tier';
+import { checkUnlock, sumUnlockCosts, type UnlockCheck, type UnlockStock } from '../../domain/gb-unlock-check';
+import type { LevelUnlockCost, UnlockCost } from '../../domain/gb-unlock-cost';
 import type { GreatBuildingDef, GreatBuildingTier, TierStart } from '../../model/catalog';
 import type { Construction } from '../../model/great-building';
 import type { PlaceFactorState } from '../../stores/gb-own-state';
@@ -52,6 +54,10 @@ export interface PowerLevelInputs {
   copy: CopyOptions;
   copyPlayer?: string;
   copyBuilding?: string;
+  /** what unlocking a level costs; unknown for every level when missing */
+  unlockCost?(level: number): LevelUnlockCost | undefined;
+  /** what the player holds towards unlocking; nothing known when missing */
+  unlockStock?: UnlockStock;
   /** the first and the last level of the table; missing ones take the open level and 10 more */
   from?: number;
   to?: number;
@@ -86,6 +92,24 @@ export interface PowerRow {
   sum: number;
   /** the copy text of the Eigenanteil box for this level */
   copy: string;
+  /** a locked row with a known unlock cost: all levels from `maxLevel + 1` up to `next` against the stock */
+  unlock?: RowUnlock;
+}
+
+export interface RowUnlock extends UnlockCheck {
+  /** the cost of all levels from the first locked one up to the level this row goes to */
+  total: UnlockCost;
+  /** the cost of the level of this row as the file says, when the game said something else */
+  shipped?: UnlockCost;
+}
+
+/** The block under the table: the unlock cost over the locked levels of the table. */
+export interface UnlockBlock extends UnlockCheck {
+  /** the first locked level and the last one the cost is known for */
+  first: number;
+  last: number;
+  total: UnlockCost;
+  stock: UnlockStock;
 }
 
 export type PowerLevelVm =
@@ -117,6 +141,8 @@ export type PowerLevelVm =
       rows: PowerRow[];
       /** the level rows in view */
       window: RowWindow;
+      /** the unlock column and block: there is a locked row with a known unlock cost */
+      unlock?: UnlockBlock;
       /** the table ends before `to`: nothing is known about the reward of this level */
       endsAt?: number;
       totals: { ownShare: number; harvest: number; net: number };
@@ -181,7 +207,23 @@ export function powerLevelViewModel(input: PowerLevelInputs): PowerLevelVm {
   });
   // seven place columns only when a gold level is shown
   const places = Math.max(placesAt(from), ...plan.rows.map((r) => placesAt(r.level)));
-  const rows = plan.rows.map<PowerRow>((r) => ({
+  // unlocking is cumulative from the first locked level; a row whose cost, or one before it, is unknown has none
+  const stock = input.unlockStock ?? { goodNames: [] };
+  const firstLocked = entity.maxLevel + 1;
+  const levels: LevelUnlockCost[] = [];
+  const unlockAt = (r: { level: number; locked: boolean }): RowUnlock | undefined => {
+    if (!r.locked) return undefined;
+    for (let l = firstLocked + levels.length; l <= r.level + 1; l++) {
+      const cost = input.unlockCost?.(l);
+      if (!cost) return undefined;
+      levels.push(cost);
+    }
+    const total = sumUnlockCosts(levels.slice(0, r.level + 2 - firstLocked).map((l) => l.cost));
+    const own = levels[r.level - firstLocked + 1];
+    return { ...checkUnlock(total, stock), total, ...(own?.shipped && { shipped: own.shipped }) };
+  };
+  const unlocks = plan.rows.map(unlockAt);
+  const rows = plan.rows.map<PowerRow>((r, i) => ({
     level: r.level,
     next: r.level + 1,
     current: r.open,
@@ -199,7 +241,17 @@ export function powerLevelViewModel(input: PowerLevelInputs): PowerLevelVm {
       factor: factorAt(r.level),
       tier: tierAt(r.level),
     }),
+    ...(unlocks[i] && { unlock: unlocks[i] }),
   }));
+  const lastUnlock = [...rows].reverse().find((r) => r.unlock);
+  const unlock: UnlockBlock | undefined = lastUnlock?.unlock && {
+    first: firstLocked,
+    last: lastUnlock.next,
+    total: lastUnlock.unlock.total,
+    state: lastUnlock.unlock.state,
+    short: lastUnlock.unlock.short,
+    stock,
+  };
   return {
     kind: 'table',
     name,
@@ -223,6 +275,7 @@ export function powerLevelViewModel(input: PowerLevelInputs): PowerLevelVm {
     })),
     harvestColumn,
     rows,
+    ...(unlock && { unlock }),
     window: rowWindow(input.top ?? 0, rows.length, VISIBLE_ROWS),
     ...(plan.endsAt !== undefined && { endsAt: plan.endsAt }),
     totals: plan.totals,

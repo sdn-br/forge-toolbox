@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { LevelCosts } from '../src/content/domain/gb-level-cost';
 import { emptyLevel } from '../src/content/domain/gb-level-preview';
 import { calculateOwnShare } from '../src/content/domain/gb-own-share';
+import type { UnlockStock } from '../src/content/domain/gb-unlock-check';
+import type { LevelUnlockCost, UnlockCost } from '../src/content/domain/gb-unlock-cost';
 import { DEFAULT_COPY } from '../src/content/features/gb-own-share/copy-text';
 import {
   MAX_ROWS,
@@ -366,5 +368,136 @@ describe('the place columns (Nutzer, 2026-11-05)', () => {
 
   it('are seven from a gold first row on', () => {
     expect(vm({ greatBuilding: () => gold, tiers, factors, from: 5, to: 7 }).places).toBe(7);
+  });
+});
+
+describe('unlocking the locked levels', () => {
+  const NAMES = ['A', 'B', 'C', 'D', 'E'];
+  const cost = (over: Partial<UnlockCost> = {}): UnlockCost => ({
+    money: 100,
+    supplies: 100,
+    medals: 50,
+    goodsEach: 10,
+    copperSets: 1,
+    goldSets: 0,
+    ...over,
+  });
+  /** every level costs the same, the stock covers exactly one level */
+  const everyLevel = (level: number): LevelUnlockCost | undefined => ({ cost: cost({ money: 100 + level }) });
+  const rich: UnlockStock = {
+    goodNames: NAMES,
+    resources: { money: 1e6, supplies: 1e6, medals: 1e6, goods: NAMES.map((name) => ({ name, amount: 1e6 })) },
+    sets: { copper: 10, gold: 10 },
+  };
+  const unlock = (change: Partial<PowerLevelInputs> = {}) =>
+    vm({ to: 12, unlockCost: everyLevel, unlockStock: rich, ...change });
+
+  it('has unlock data on the locked rows only, the unlocked ones stay empty', () => {
+    // maximum 8: the rows 3 to 7 are unlocked, 8 to 11 are locked
+    expect(unlock().rows.map((r) => r.unlock !== undefined)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it('adds the costs of all levels from maxLevel + 1 up to the level of the row', () => {
+    const rows = unlock().rows;
+    // 8 -> 9 costs level 9; 9 -> 10 adds level 10
+    expect(rows[5]?.unlock?.total).toEqual(cost({ money: 109 }));
+    expect(rows[6]?.unlock?.total).toEqual(
+      cost({ money: 109 + 110, supplies: 200, medals: 100, goodsEach: 20, copperSets: 2 }),
+    );
+  });
+
+  it('starts at maxLevel + 1 also when the table starts later', () => {
+    const rows = unlock({ from: 10, to: 12 }).rows;
+    // 10 -> 11 sums the levels 9, 10 and 11
+    expect(rows[0]?.unlock?.total.copperSets).toBe(3);
+    expect(unlock({ from: 10, to: 12 }).unlock).toMatchObject({ first: 9, last: 12 });
+  });
+
+  it('has no column when nothing is locked or no unlock cost is known', () => {
+    expect(vm({ to: 8, unlockCost: everyLevel, unlockStock: rich }).unlock).toBeUndefined();
+    expect(vm({ to: 12, unlockStock: rich }).unlock).toBeUndefined();
+    expect(unlock({ unlockCost: () => undefined }).rows.every((r) => r.unlock === undefined)).toBe(true);
+  });
+
+  it('leaves a row empty whose cost is beyond the table, the others stay', () => {
+    const table = unlock({ unlockCost: (level) => (level <= 10 ? everyLevel(level) : undefined) });
+    expect(table.rows.map((r) => r.unlock !== undefined).slice(5)).toEqual([true, true, false, false]);
+    expect(table.unlock).toMatchObject({ first: 9, last: 10 });
+    // the end-of-table logic is the one of the rewards, not of the unlock costs
+    expect(table.endsAt).toBeUndefined();
+  });
+
+  it('is ok while the stock covers the cumulative cost', () => {
+    expect(
+      unlock()
+        .rows.map((r) => r.unlock?.state)
+        .slice(5),
+    ).toEqual(['ok', 'ok', 'ok', 'ok']);
+  });
+
+  it('is short from the row on where the sum exceeds the stock', () => {
+    // coins cover two levels (109 + 110 = 219 <= 220), not the third (+ 111)
+    const table = unlock({
+      unlockStock: { ...rich, resources: { ...(rich.resources as NonNullable<UnlockStock['resources']>), money: 220 } },
+    });
+    expect(table.rows.map((r) => r.unlock?.state).slice(5)).toEqual(['ok', 'ok', 'short', 'short']);
+    expect(table.rows[7]?.unlock?.short.money).toBe(109 + 110 + 111 - 220);
+  });
+
+  it('is short by medals, by one good and by the sets', () => {
+    const resources = rich.resources as NonNullable<UnlockStock['resources']>;
+    const state = (stock: UnlockStock) => unlock({ unlockStock: stock }).rows[5]?.unlock?.state;
+    expect(state({ ...rich, resources: { ...resources, medals: 49 } })).toBe('short');
+    expect(
+      state({
+        ...rich,
+        resources: { ...resources, goods: NAMES.map((name, i) => ({ name, amount: i === 4 ? 9 : 99 })) },
+      }),
+    ).toBe('short');
+    expect(state({ ...rich, sets: { copper: 0, gold: 10 } })).toBe('short');
+  });
+
+  it('is unknown when the sets are unknown and needed, or the resources are unknown', () => {
+    const { sets: _, ...noSets } = rich;
+    expect(unlock({ unlockStock: noSets }).rows[5]?.unlock?.state).toBe('unknown');
+    const { resources: __, ...noResources } = rich;
+    expect(unlock({ unlockStock: noResources }).rows[5]?.unlock?.state).toBe('unknown');
+    // nothing known is short and no stock at all: still unknown, never ok
+    expect(unlock({ unlockStock: { goodNames: NAMES } }).rows[5]?.unlock?.state).toBe('unknown');
+  });
+
+  it('is short when a known part falls short although the sets are unknown', () => {
+    const { sets: _, ...noSets } = rich;
+    const resources = { ...(rich.resources as NonNullable<UnlockStock['resources']>), supplies: 0 };
+    expect(unlock({ unlockStock: { ...noSets, resources } }).rows[5]?.unlock?.state).toBe('short');
+  });
+
+  it('flags the deviation of the level of the row only when the game said something else than the file', () => {
+    const shipped = cost({ money: 1 });
+    const table = unlock({
+      unlockCost: (level) => (level === 10 ? { cost: cost({ money: 2 }), shipped } : everyLevel(level)),
+    });
+    expect(table.rows.map((r) => r.unlock?.shipped).slice(5)).toEqual([undefined, shipped, undefined, undefined]);
+  });
+
+  it('sums the block over the rows shown, with the stock beside it', () => {
+    const table = unlock();
+    expect(table.unlock).toMatchObject({
+      first: 9,
+      last: 12,
+      total: cost({ money: 109 + 110 + 111 + 112, supplies: 400, medals: 200, goodsEach: 40, copperSets: 4 }),
+      state: 'ok',
+      stock: rich,
+    });
   });
 });

@@ -1,5 +1,7 @@
 import { html, type TemplateResult } from 'lit-html';
 import { formatNumber, t } from '../../core/texts';
+import type { UnlockShort, UnlockState } from '../../domain/gb-unlock-check';
+import type { UnlockCost } from '../../domain/gb-unlock-cost';
 import type { GreatBuildingTier } from '../../model/catalog';
 import { iconButton } from '../../ui/buttons';
 import { emptyCell, estimateCell } from '../../ui/estimate-cell';
@@ -8,7 +10,7 @@ import { headerIcons } from '../../ui/icons';
 import { keepKeys } from '../../ui/inputs';
 import { rowsIn, windowedRows } from '../../ui/windowed-rows';
 import { type FactorLevelActions, factorLevel, placeFactorField } from '../gb-own-share/factor-state';
-import { MAX_ROWS, type PayCell, type PowerLevelVm, type PowerRow, VISIBLE_ROWS } from './view-model';
+import { MAX_ROWS, type PayCell, type PowerLevelVm, type PowerRow, type UnlockBlock, VISIBLE_ROWS } from './view-model';
 
 export interface PowerLevelActions extends FactorActions, FactorLevelActions {
   /** the factor of one place, in percent */
@@ -28,20 +30,22 @@ type TableVm = Extract<PowerLevelVm, { kind: 'table' }>;
 
 /**
  * column widths in em: Stufe, the places (P1 to P5, or to P7 with a gold level), then Eigenanteil, Doppelernte (only
- * with its column), Netto, Summe, copy
+ * with its column), Netto, Summe, Freischalten (only with its column), copy
  */
-const widths = (places: number, harvest: boolean) => [
+const widths = (places: number, harvest: boolean, unlock: boolean) => [
   5.6,
   ...Array.from({ length: places }, () => 4.6),
   5.4,
   ...(harvest ? [5.2] : []),
   5.2,
   6,
+  ...(unlock ? [2.6] : []),
   2.2,
 ];
 
 /** the width of the table in em, the box follows it */
-export const tableEm = (places: number, harvest: boolean) => widths(places, harvest).reduce((sum, w) => sum + w, 0);
+export const tableEm = (places: number, harvest: boolean, unlock: boolean) =>
+  widths(places, harvest, unlock).reduce((sum, w) => sum + w, 0);
 
 /** `copied` names what was copied a moment ago */
 export function powerLevelView(vm: PowerLevelVm, actions: PowerLevelActions, copied?: string) {
@@ -74,7 +78,7 @@ function levelField(label: string, hint: string, value: number, min: number, set
 /** Head and factor row stay, the body shows the rows of the window; wheel and the two buttons move it by a row. Up to
  * `VISIBLE_ROWS` levels the table stands alone, without buttons. */
 function levelRows(vm: TableVm, cols: number[], actions: PowerLevelActions, copied?: string) {
-  const table = html`<table class="gb-table power-level" style=${`width:${tableEm(vm.places, vm.harvestColumn)}em`}>
+  const table = html`<table class="gb-table power-level" style=${`width:${tableEm(vm.places, vm.harvestColumn, vm.unlock !== undefined)}em`}>
       <colgroup>${cols.map((w) => html`<col style=${`width:${w}em`} />`)}</colgroup>
       <thead>
         <tr>
@@ -87,6 +91,7 @@ function levelRows(vm: TableVm, cols: number[], actions: PowerLevelActions, copi
           ${vm.harvestColumn ? html`<th class="num" data-tip=${t('gbPower.harvestHint')} aria-label=${t('gbPower.harvest')}>${headerIcons.doubleHarvest}</th>` : ''}
           <th class="num" data-tip=${t('gbPower.netHint')}>${t('gbPower.net')}</th>
           <th class="num" data-tip=${t('gbPower.sumHint')} aria-label=${t('gbPower.sum')}>${t('gbPower.sumShort')}</th>
+          ${vm.unlock ? html`<th class="unlock" data-tip=${t('gbPower.unlockHint')} aria-label=${t('gbPower.unlock')}>${headerIcons.lock}</th>` : ''}
           <th></th>
         </tr>
         <tr class="factors">
@@ -98,14 +103,14 @@ function levelRows(vm: TableVm, cols: number[], actions: PowerLevelActions, copi
           <td colspan=${cols.length - 1 - vm.places}></td>
         </tr>
       </thead>
-      <tbody>${rowsIn(vm.rows, vm.window).map((r) => row(r, vm.harvestColumn, actions, copied))}</tbody>
+      <tbody>${rowsIn(vm.rows, vm.window).map((r) => row(r, vm.harvestColumn, vm.unlock, actions, copied))}</tbody>
     </table>`;
   if (vm.rows.length <= VISIBLE_ROWS) return table;
   return windowedRows({ cls: 'power-win', table, window: vm.window, scroll: actions.scroll });
 }
 
 function table(vm: TableVm, actions: PowerLevelActions, copied?: string) {
-  const cols = widths(vm.places, vm.harvestColumn);
+  const cols = widths(vm.places, vm.harvestColumn, vm.unlock !== undefined);
   return html`<p class="gb-title">${vm.name}</p>
     ${factorBar(vm.factorButtons, vm.factor, actions, vm.tier, factorLevel(vm.factorState, actions))}
     <div class="gb-levels">
@@ -123,7 +128,8 @@ function table(vm: TableVm, actions: PowerLevelActions, copied?: string) {
             net: number(vm.totals.net),
           })
         : t('gbPower.totalsOwnOnly', { own: number(vm.totals.ownShare) })
-    }</p>`;
+    }</p>
+    ${vm.unlock ? unlockBlock(vm.unlock) : ''}`;
 }
 
 function payCell(p: PayCell | undefined) {
@@ -136,7 +142,13 @@ function harvestCell(r: PowerRow): TemplateResult {
   return estimateCell(number(r.harvest.fp), r.harvest.estimate, [], t('gbPower.harvestEstimate'));
 }
 
-function row(r: PowerRow, harvest: boolean, actions: PowerLevelActions, copied?: string) {
+function row(
+  r: PowerRow,
+  harvest: boolean,
+  unlock: UnlockBlock | undefined,
+  actions: PowerLevelActions,
+  copied?: string,
+) {
   const id = `level${r.level}`;
   const levelTip = [
     r.current && t('gbPower.currentTip', { fp: number(r.ownShare), paid: number(r.paid ?? 0) }),
@@ -152,6 +164,7 @@ function row(r: PowerRow, harvest: boolean, actions: PowerLevelActions, copied?:
     ${harvest ? harvestCell(r) : ''}
     <td class="num">${number(r.net)}</td>
     <td class="num">${number(r.sum)}</td>
+    ${unlock ? unlockCell(r, unlock) : ''}
     <td>${iconButton(
       t('gbOwn.copy'),
       () => actions.copy(r.copy, id),
@@ -160,4 +173,92 @@ function row(r: PowerRow, harvest: boolean, actions: PowerLevelActions, copied?:
       t('gbPower.copyHint'),
     )}</td>
   </tr>`;
+}
+
+const setsText = (n: number) => (n === 1 ? t('gbPower.unlockSet', { n }) : t('gbPower.unlockSets', { n: number(n) }));
+
+function costLine(cost: UnlockCost, goodNames: string[]): string {
+  return t(goodNames.length > 0 ? 'gbPower.unlockCostLine' : 'gbPower.unlockCostLineNoGoods', {
+    money: number(cost.money),
+    supplies: number(cost.supplies),
+    medals: number(cost.medals),
+    goods: number(cost.goodsEach),
+    names: goodNames.join(', '),
+    copper: setsText(cost.copperSets),
+    gold: setsText(cost.goldSets),
+  });
+}
+
+/** what falls short, each part with its amount; empty when nothing does */
+function shortParts(short: UnlockShort): string[] {
+  const named = (key: 'resource.money' | 'resource.supplies' | 'resource.medals', n: number) =>
+    n > 0 ? [`${t(key)} ${number(n)}`] : [];
+  return [
+    ...named('resource.money', short.money),
+    ...named('resource.supplies', short.supplies),
+    ...named('resource.medals', short.medals),
+    ...short.goods.map((g) => `${g.name} ${number(g.amount)}`),
+    ...(short.copperSets > 0 ? [t('gbPower.unlockCopper', { sets: setsText(short.copperSets) })] : []),
+    ...(short.goldSets > 0 ? [t('gbPower.unlockGold', { sets: setsText(short.goldSets) })] : []),
+  ];
+}
+
+const stateIcon = (state: UnlockState) =>
+  state === 'ok' ? headerIcons.check : state === 'short' ? headerIcons.close : headerIcons.questionCircle;
+
+/** The traffic light of a row: empty on an unlocked row. A value the game gave that differs from the file is italic. */
+function unlockCell(r: PowerRow, block: UnlockBlock) {
+  const u = r.unlock;
+  if (!u) return html`<td class="unlock"></td>`;
+  const { goodNames, resources, sets } = block.stock;
+  const parts = shortParts(u.short);
+  const tip = [
+    t('gbPower.unlockCost', { from: block.first, to: r.next }),
+    costLine(u.total, goodNames),
+    parts.length > 0 ? t('gbPower.unlockShort', { list: parts.join(', ') }) : undefined,
+    u.state === 'unknown' && !resources ? t('gbPower.unlockResourcesUnknown') : undefined,
+    u.state === 'unknown' && !sets && u.total.copperSets + u.total.goldSets > 0
+      ? t('gbPower.unlockStockUnknown')
+      : undefined,
+    u.shipped ? t('gbPower.unlockDeviates', { cost: costLine(u.shipped, goodNames) }) : undefined,
+  ]
+    .filter((line) => line !== undefined)
+    .join('\n');
+  return html`<td class=${`unlock unlock-${u.state}${u.shipped ? ' estimate' : ''}`} data-tip=${tip} aria-label=${tip}>${u.shipped ? '≈ ' : ''}${stateIcon(u.state)}</td>`;
+}
+
+/** cost, stock and shortfall of the whole locked range, one line per resource */
+function unlockBlock(u: UnlockBlock) {
+  const { resources, sets } = u.stock;
+  const unknown = t('gbPower.unlockUnknown');
+  const line = (label: string, cost: string, stock: string, short: unknown) =>
+    html`<tr><td>${label}</td><td class="num">${cost}</td><td class="num">${stock}</td><td class="num short">${short}</td></tr>`;
+  const plain = (label: string, cost: number, stock: number | undefined, missing: number) =>
+    line(label, number(cost), stock === undefined ? unknown : number(stock), missing > 0 ? number(missing) : '');
+  const amounts = resources?.goods.map((g) => g.amount) ?? [];
+  const lowest = Math.min(...amounts);
+  const highest = Math.max(...amounts);
+  const goodsStock =
+    amounts.length === 0
+      ? unknown
+      : lowest === highest
+        ? number(lowest)
+        : t('gbPower.unlockRange', { min: number(lowest), max: number(highest) });
+  return html`<div class="unlock-block">
+    <h3>${t('gbPower.unlockBlock', { from: u.first, to: u.last })}</h3>
+    <table class="gb-table">
+      <tr><th></th><th class="num">${t('gbPower.unlockCostCol')}</th><th class="num">${t('gbPower.unlockStockCol')}</th><th class="num">${t('gbPower.unlockShortCol')}</th></tr>
+      ${plain(t('resource.money'), u.total.money, resources?.money, u.short.money)}
+      ${plain(t('resource.supplies'), u.total.supplies, resources?.supplies, u.short.supplies)}
+      ${plain(t('resource.medals'), u.total.medals, resources?.medals, u.short.medals)}
+      ${line(
+        t('gbPower.unlockGoods'),
+        t('gbPower.unlockEach', { n: number(u.total.goodsEach) }),
+        goodsStock,
+        u.short.goods.map((g) => `${g.name} ${number(g.amount)}`).join(', '),
+      )}
+      ${plain(t('gbPower.unlockCopperSets'), u.total.copperSets, sets?.copper, u.short.copperSets)}
+      ${plain(t('gbPower.unlockGoldSets'), u.total.goldSets, sets?.gold, u.short.goldSets)}
+    </table>
+  </div>`;
 }
