@@ -427,3 +427,23 @@ export interface GameArenaOverview {
   opponents?: GameArenaOpponent[];
   actions?: GameArenaAction[];
 }
+
+/**
+ * `GreatBuildingsService.getUnlockCosts` (recorded 2026-11-30; the request is `[cityEntityId]`, the answer names no
+ * level). The goods are in `resourceCosts.resources` beside money, supplies and medals, keyed by good id.
+ */
+export interface GameGreatBuildingUnlockCost {
+  cityEntityId?: string;
+  resourceCosts?: { resources?: Record<string, number> };
+  blueprintCosts?: { tier?: { value?: string }; blueprintSetAmount?: number }[];
+}
+
+/**
+ * `BlueprintService.getGreatBuildingInventoryForGreatBuilding` (recorded 2026-11-30): the pieces of one great building
+ * per tier; a missing `piece_number` is piece 0.
+ */
+export interface GameGreatBuildingBlueprints {
+  cityentity_id?: string;
+  max_level?: number;
+  blueprints?: { piece_number?: number; amount?: number; tier?: { value?: string } }[];
+}

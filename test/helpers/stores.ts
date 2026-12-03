@@ -2,6 +2,7 @@ import { createBus, type ToolboxBus } from '../../src/content/core/events';
 import { memoryKv } from '../../src/content/core/kv';
 import { Settings } from '../../src/content/core/settings';
 import type { LevelCostFile } from '../../src/content/domain/gb-level-cost';
+import type { UnlockCostFile } from '../../src/content/domain/gb-unlock-cost';
 import { singleFactor } from '../../src/content/features/shared/settings';
 import { buildingDefLoader } from '../../src/content/game/building-def-loader';
 import { createStores, type Stores } from '../../src/content/stores';
@@ -23,6 +24,8 @@ export interface TestStoresOptions {
   ui?: UiState;
   /** the shipped level costs the stores see; without them none, so a test sees only the costs it brings */
   levelCosts?: LevelCostFile;
+  /** the shipped unlock costs the stores see; without them none */
+  unlockCosts?: UnlockCostFile;
   overrides?: (env: { bus: ToolboxBus; world: WorldId; now: () => number }) => Partial<Stores>;
 }
 
@@ -37,6 +40,7 @@ export function testStores({
   settings = new Settings(memoryKv()),
   ui = new UiState(memoryKv()),
   levelCosts = {},
+  unlockCosts = { source: '', tables: {}, buildings: {} },
   overrides,
 }: TestStoresOptions = {}) {
   const db = testDb({ now, ...(pages && { fetchPage: pages }) });
@@ -52,6 +56,7 @@ export function testStores({
       now,
       fetch,
       levelCosts,
+      unlockCosts,
     ),
     ...overrides?.({ bus, world, now }),
   };
