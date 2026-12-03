@@ -46,27 +46,27 @@ describe('the unlock costs the game sends', () => {
   it('stores the answer for the own Arche at level maxLevel + 1', () => {
     const { ctx, send, events } = setup();
     send(...(fixture.startup as Entry[]));
-    expect(ctx.gbUnlockCosts.cost(ARK, 145, 'gold')).toBeUndefined();
+    expect(ctx.gbUnlockCosts.cost(ARK, 145)).toBeUndefined();
     send(fixture.unlockCosts as Entry);
     // the recorded Arche has max_level 144, so the answer is the cost of level 145
-    expect(ctx.gbUnlockCosts.cost(ARK, 145, 'gold')).toEqual({
+    expect(ctx.gbUnlockCosts.cost(ARK, 145)).toEqual({
       cost: { money: 2501429, supplies: 2501429, medals: 1250692, goodsEach: 2116, copperSets: 3, goldSets: 2 },
     });
-    expect(ctx.gbUnlockCosts.cost(ARK, 144, 'gold')).toBeUndefined();
+    expect(ctx.gbUnlockCosts.cost(ARK, 144)).toBeUndefined();
     expect(events).toEqual(['costs']);
   });
 
   it('ignores the answer without an own great building of that type', () => {
     const { ctx, send, events } = setup();
     send(fixture.unlockCosts as Entry);
-    expect(ctx.gbUnlockCosts.cost(ARK, 145, 'gold')).toBeUndefined();
+    expect(ctx.gbUnlockCosts.cost(ARK, 145)).toBeUndefined();
     // an own city without the Arche is no different
     send({
       ...(fixture.startup[0] as Entry),
       responseData: { user_data: { player_id: 1000 }, city_map: { gridId: 'main', entities: [] } },
     });
     send(fixture.unlockCosts as Entry);
-    expect(ctx.gbUnlockCosts.cost(ARK, 145, 'gold')).toBeUndefined();
+    expect(ctx.gbUnlockCosts.cost(ARK, 145)).toBeUndefined();
     expect(events).toEqual([]);
   });
 
@@ -74,7 +74,7 @@ describe('the unlock costs the game sends', () => {
     const { ctx, send } = setup();
     send(...(fixture.startup as Entry[]));
     send(answer({ money: 1, supplies: 2, medals: 3, algae: 7, nanoparticles: 9 }));
-    expect(ctx.gbUnlockCosts.cost(ARK, 145, 'gold')?.cost).toMatchObject({ goodsEach: 9, copperSets: 3 });
+    expect(ctx.gbUnlockCosts.cost(ARK, 145)?.cost).toMatchObject({ goodsEach: 9, copperSets: 3 });
   });
 
   it('marks the level when the game says something else than the shipped file', () => {
@@ -85,8 +85,8 @@ describe('the unlock costs the game sends', () => {
     send(...(fixture.startup as Entry[]));
     // level 145 is beyond the one-level file, so nothing to differ from; the shipped level 1 is not touched
     send(fixture.unlockCosts as Entry);
-    expect(ctx.gbUnlockCosts.cost(ARK, 145, 'gold')?.shipped).toBeUndefined();
-    expect(ctx.gbUnlockCosts.cost(ARK, 1, 'gold')).toEqual({
+    expect(ctx.gbUnlockCosts.cost(ARK, 145)?.shipped).toBeUndefined();
+    expect(ctx.gbUnlockCosts.cost(ARK, 1)).toEqual({
       cost: { money: 5, supplies: 0, medals: 0, goodsEach: 0, copperSets: 0, goldSets: 0 },
     });
   });

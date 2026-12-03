@@ -7,7 +7,6 @@ import {
   type UnlockCost,
   type UnlockCostFile,
 } from '../domain/gb-unlock-cost';
-import type { GreatBuildingTier } from '../model/catalog';
 
 /**
  * The costs of unlocking great building levels: those shipped with the toolbox and those the game sent for the own
@@ -30,7 +29,7 @@ export class UnlockCostStore {
   }
 
   /** the cost of unlocking `level`; undefined when neither the game nor the file knows it */
-  cost(type: BuildingDefId, level: number, maxTier: GreatBuildingTier | undefined): LevelUnlockCost | undefined {
-    return combineUnlockCost(this.observed.get(type)?.get(level), shippedUnlockCost(this.file, type, maxTier, level));
+  cost(type: BuildingDefId, level: number): LevelUnlockCost | undefined {
+    return combineUnlockCost(this.observed.get(type)?.get(level), shippedUnlockCost(this.file, type, level));
   }
 }

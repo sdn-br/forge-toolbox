@@ -29,33 +29,25 @@ const cost = (over: Partial<UnlockCost> = {}): UnlockCost => ({
 
 describe('the shipped unlock cost of a level', () => {
   it('comes from the file for a type in it, index j being level j + 1', () => {
-    expect(shippedUnlockCost(FILE, 'X_Test_Gold', 'gold', 2)).toEqual(
+    expect(shippedUnlockCost(FILE, 'X_Test_Gold', 2)).toEqual(
       cost({ goodsEach: 5, money: 100, supplies: 100, medals: 50, copperSets: 2, goldSets: 1 }),
     );
-    expect(shippedUnlockCost(FILE, 'X_Test_Gold', 'gold', 1)).toEqual(cost());
+    expect(shippedUnlockCost(FILE, 'X_Test_Gold', 1)).toEqual(cost());
   });
 
   it('is unknown beyond the end of the file for a gold type, and for a level that is no level', () => {
-    expect(shippedUnlockCost(FILE, 'X_Test_Gold', 'gold', 3)).toBeUndefined();
-    expect(shippedUnlockCost(FILE, 'X_Test_Gold', 'gold', 0)).toBeUndefined();
-    expect(shippedUnlockCost(FILE, 'X_Test_Gold', 'gold', 1.5)).toBeUndefined();
+    expect(shippedUnlockCost(FILE, 'X_Test_Gold', 3)).toBeUndefined();
+    expect(shippedUnlockCost(FILE, 'X_Test_Gold', 0)).toBeUndefined();
+    expect(shippedUnlockCost(FILE, 'X_Test_Gold', 1.5)).toBeUndefined();
   });
 
-  it('is unknown for a type that is not in the file and does not end at copper', () => {
-    expect(shippedUnlockCost(FILE, 'X_Test_Other', 'gold', 11)).toBeUndefined();
-    expect(shippedUnlockCost(FILE, 'X_Test_Other', undefined, 11)).toBeUndefined();
-  });
-
-  it('is one copper set from level 11 to 200 for a Kupfer-LG not in the file, nothing up to level 10', () => {
-    expect(shippedUnlockCost(FILE, 'X_Test_Copper', 'copper', 10)).toEqual(cost());
-    expect(shippedUnlockCost(FILE, 'X_Test_Copper', 'copper', 11)).toEqual(cost({ copperSets: 1 }));
-    expect(shippedUnlockCost(FILE, 'X_Test_Copper', 'copper', 200)).toEqual(cost({ copperSets: 1 }));
-    expect(shippedUnlockCost(FILE, 'X_Test_Copper', 'copper', 201)).toBeUndefined();
+  it('is unknown at every level for a type that is not in the file', () => {
+    for (const level of [1, 10, 11, 200, 201]) expect(shippedUnlockCost(FILE, 'X_Test_Other', level)).toBeUndefined();
   });
 
   it('tells costing nothing from unknown', () => {
-    expect(shippedUnlockCost(FILE, 'X_Test_Copper', 'copper', 5)).toEqual(cost());
-    expect(shippedUnlockCost(FILE, 'X_Test_Copper', 'copper', 300)).toBeUndefined();
+    expect(shippedUnlockCost(FILE, 'X_Test_Gold', 1)).toEqual(cost());
+    expect(shippedUnlockCost(FILE, 'X_Test_Gold', 3)).toBeUndefined();
   });
 });
 
@@ -86,12 +78,12 @@ describe('the unlock cost store', () => {
     const heard: string[] = [];
     bus.on('gbUnlockCosts.changed', (e) => heard.push(e.type));
     const store = new UnlockCostStore(bus, FILE);
-    expect(store.cost(type, 2, 'gold')?.shipped).toBeUndefined();
+    expect(store.cost(type, 2)?.shipped).toBeUndefined();
     const observed = cost({ money: 7 });
     store.observe(type, 2, observed);
-    expect(store.cost(type, 2, 'gold')).toMatchObject({ cost: observed, shipped: { money: 100 } });
+    expect(store.cost(type, 2)).toMatchObject({ cost: observed, shipped: { money: 100 } });
     // another level is not touched
-    expect(store.cost(type, 1, 'gold')).toEqual({ cost: cost() });
+    expect(store.cost(type, 1)).toEqual({ cost: cost() });
     expect(heard).toEqual([type]);
   });
 });
