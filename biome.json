@@ -5,7 +5,7 @@
   "linter": { "rules": { "recommended": true } },
   "overrides": [
     {
-      "includes": ["src/content/data/gb-level-costs.json"],
+      "includes": ["src/content/data/gb-level-costs.json", "src/content/data/gb-unlock-costs.json"],
       "formatter": { "enabled": false }
     }
   ]
