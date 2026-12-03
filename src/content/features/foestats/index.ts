@@ -5,6 +5,7 @@ import { logError } from '../../core/log';
 import type { SettingsControl } from '../../core/settings-controls';
 import { type TextKey, t } from '../../core/texts';
 import type { FoestatsKeyStatus } from '../../stores/foestats-key';
+import { headerIcons } from '../../ui/icons';
 import { keepKeys } from '../../ui/inputs';
 import { FOESTATS_SETTING, LINK_SETTING } from '../shared/settings';
 
@@ -17,6 +18,19 @@ const STATUS: Record<FoestatsKeyStatus, TextKey | undefined> = {
   unreachable: 'foestats.keyUnreachable',
   noKey: undefined,
 };
+
+/**
+ * The result of the check beside the field, in its line: a check mark when the key works, a warning triangle when it
+ * does not (the reason in the tooltip), the words while the check runs (Nutzer, 2026-12-03).
+ */
+function statusMark(status: FoestatsKeyStatus | undefined) {
+  const text = status && STATUS[status];
+  if (!status || !text) return '';
+  if (status === 'checking') return html` <span class="muted key-status">${t(text)}</span>`;
+  const ok = status === 'valid';
+  return html` <span class="key-status ${ok ? 'good' : 'bad'}" role="img" data-status=${status} data-tip=${t(text)}
+    aria-label=${t(text)}>${ok ? headerIcons.check : headerIcons.warning}</span>`;
+}
 
 /**
  * The field "API-Schlüssel" in the group "Aktivität", only while foestats.com is asked (Nutzer, 2026-12-03). Masked; a
@@ -46,10 +60,8 @@ function keyControl(ctx: FeatureContext, onSaved: () => void): SettingsControl {
         loading = true;
         return '';
       }
-      const status = key.status && STATUS[key.status];
       return html`<label>${t('foestats.keySetting')}<input type="password" name="foestats-key" autocomplete="off"
-        spellcheck="false" .value=${value} @keydown=${keepKeys} @change=${save} /></label>
-        ${status ? html`<span class="muted">${t(status)}</span>` : ''}
+        spellcheck="false" .value=${value} @keydown=${keepKeys} @change=${save} />${statusMark(key.status)}</label>
         <p class="muted setting-hint">${t('foestats.keyHint')}</p>`;
     },
   };

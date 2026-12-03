@@ -220,16 +220,21 @@ describe('foestats key in the settings', () => {
   });
 
   it.each([
-    [200, 'gültig'],
-    [401, 'ungültig'],
-    [403, 'ungültig'],
-    [429, 'Tageslimit erreicht'],
-    [503, 'nicht erreichbar'],
-  ])('checks a committed key once and shows the result of %i: %s', async (status, result) => {
+    [200, 'gültig', 'good'],
+    [401, 'ungültig', 'bad'],
+    [403, 'ungültig', 'bad'],
+    [429, 'Tageslimit erreicht', 'bad'],
+    [503, 'nicht erreichbar', 'bad'],
+  ])('checks a committed key once and shows the result of %i: %s', async (status, result, mark) => {
     const { box, checks, enter, global } = await keySetup(status);
     enter('fdb_other');
     await vi.waitFor(() => expect(box.updates.some((u) => u.includes('wird geprüft …'))).toBe(true));
-    await vi.waitFor(() => expect(box.text).toContain(result));
+    // a mark in the field's line, the words in its tooltip
+    const shown = () => box.root.querySelector<HTMLElement>('label .key-status[data-status]');
+    await vi.waitFor(() => expect(shown()?.getAttribute('aria-label')).toBe(result));
+    expect(shown()?.classList.contains(mark)).toBe(true);
+    expect(shown()?.querySelector('svg')).not.toBeNull();
+    expect(shown()?.textContent?.trim()).toBe('');
     expect(box.text).not.toContain('wird geprüft');
     expect(checks()).toHaveLength(1);
     expect(checks()[0]?.[0]).toBe('https://api.forge-db.com/api/worlds/de');
