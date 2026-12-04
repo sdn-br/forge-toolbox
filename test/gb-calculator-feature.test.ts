@@ -13,7 +13,7 @@ import {
 } from '../src/content/features/gb-calculator';
 import { FOESTATS_SETTING, LINK_SETTING } from '../src/content/features/shared/settings';
 import { registerGameHandlers } from '../src/content/game/handlers';
-import type { FetchLike } from '../src/content/stores/foestats-api';
+import type { FetchLike } from '../src/persistence/foestats/api';
 import { playerId, worldId } from '../src/shared/ids';
 import definitions from './fixtures/gb-definitions.json';
 import levelUp from './fixtures/gb-level-up.json';
@@ -783,7 +783,7 @@ describe('LG-Rechner', () => {
     });
 
     it('says when foestats cannot be reached', async () => {
-      const { box, open } = activitySetup(foestats({}, 403));
+      const { box, open } = activitySetup(foestats({}, 503));
       open(1909);
       await vi.waitFor(() => expect(line(box.root)?.textContent).toBe('foestats nicht erreichbar'));
       expect(line(box.root)?.className).toBe('gb-activity muted');
@@ -795,7 +795,7 @@ describe('LG-Rechner', () => {
         status: 500,
         text: async () => '<html><head><title>Error</title></head></html>',
       }));
-      const { box, open, ctx } = activitySetup(foestats({}, 401), [], pages);
+      const { box, open, ctx } = activitySetup(foestats({}, 503), [], pages);
       open(1909);
       await vi.waitFor(() => expect(line(box.root)?.textContent).toBe('foestats nicht erreichbar'));
       await ctx.settings.of(FOESTATS_SETTING).set('scoredb');

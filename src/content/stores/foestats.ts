@@ -1,10 +1,9 @@
 import type { DataSource } from '../../shared/activity-source';
 import type { PlayerId, WorldId } from '../../shared/ids';
-import type { FoestatsDay, FoestatsOutcome, FoestatsState } from '../../shared/model';
+import type { FoestatsDay, FoestatsOutcome, FoestatsProblem, FoestatsState } from '../../shared/model';
 import { singleFlight } from '../../shared/single-flight';
 import type { ToolboxBus } from '../core/events';
 import { logError } from '../core/log';
-import type { FoestatsClient } from './foestats-api';
 
 export interface FoestatsPersistence {
   /** whether to ask the site (foestats when missing) now; `fetch: true` reserves the request until `store` */
@@ -24,10 +23,15 @@ export interface FoestatsRecord {
   unknown: boolean;
   /** a view is bringing the days up to date; until then `days` is what was known before, maybe nothing */
   loading: boolean;
+  /** why foestats cannot deliver now: no key, the key refused, the daily limit reached */
+  problem?: FoestatsProblem;
 }
 
-/** the requests the store makes to one site: foestats from the content script, ScoreDB through the service worker */
-export type FoestatsRequests = Pick<FoestatsClient, 'player'>;
+/** the requests the store makes to one site, both through the service worker */
+export interface FoestatsRequests {
+  /** what the site says about the player, in the domain model; never fails, a missing answer is `'unreachable'` */
+  player(world: WorldId, player: PlayerId): Promise<FoestatsOutcome>;
+}
 
 /**
  * Days of players at foestats or ScoreDB, kept in the database. A view of a player asks the service worker whether a
@@ -71,7 +75,7 @@ export class FoestatsStore {
           this.records.set(player, { ...known, ...claimed, loading: true });
           this.bus.emit('foestats.updated', { player });
         }
-        // the request never fails, a missing answer is 'unreachable'
+        // the request never fails, a missing answer is 'unreachable', a missing key 'noKey'
         const outcome = await this.requests[source].player(this.world, player);
         state = await this.persistence.store(this.world, player, outcome, source);
       }

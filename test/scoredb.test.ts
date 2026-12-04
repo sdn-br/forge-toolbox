@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { FetchLike } from '../src/content/stores/foestats-api';
+import type { FetchLike } from '../src/persistence/foestats/api';
 import { scoredbDays } from '../src/persistence/scoredb/page';
 import { scoredbPlayer } from '../src/persistence/scoredb/worker';
 import { playerId, worldId } from '../src/shared/ids';

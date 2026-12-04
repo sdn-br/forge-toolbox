@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type FetchLike, foestatsApi, parsePlayer, toFoestatsOutcome } from '../src/content/stores/foestats-api';
+import {
+  checkFoestatsKey,
+  type FetchLike,
+  foestatsPlayer,
+  parsePlayer,
+  toFoestatsOutcome,
+} from '../src/persistence/foestats/api';
 import { playerId, worldId } from '../src/shared/ids';
 
 describe('parsePlayer', () => {
@@ -52,40 +58,85 @@ const response = (status: number, body: string) => ({
   text: async () => body,
 });
 
-describe('foestats api', () => {
+describe('foestatsPlayer', () => {
   const world = worldId('de20');
   const player = playerId(4711);
+  /** a made-up key, never a real one */
+  const KEY = 'fdb_test';
+  const answer = (status: number, body = '') => vi.fn<FetchLike>(async () => response(status, body));
 
-  it('asks the snapshot of a player without cookies and tells it in the domain model', async () => {
+  it('asks the snapshot with the stored key as bearer, without cookies, and tells it in the domain model', async () => {
     const data = { data_date: '2026-10-22', points: 5, battles: 7 };
-    const fetch = vi.fn<FetchLike>(async () => response(200, JSON.stringify({ success: true, data })));
-    expect(await foestatsApi(fetch).player(world, player)).toEqual({
+    const fetch = answer(200, JSON.stringify({ success: true, data }));
+    expect(await foestatsPlayer(fetch, KEY, world, player)).toEqual({
       days: [{ world, player, date: '2026-10-22', points: 5, battles: 7 }],
     });
     expect(fetch.mock.calls[0]?.[0]).toBe('https://api.forge-db.com/api/players/de/de20/4711');
-    expect(fetch.mock.calls[0]?.[1]).toMatchObject({ credentials: 'omit' });
+    expect(fetch.mock.calls[0]?.[1]).toMatchObject({
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { authorization: 'Bearer fdb_test' },
+    });
+  });
+
+  it('sends nothing without a key and tells the key missing', async () => {
+    const fetch = answer(200);
+    expect(await foestatsPlayer(fetch, undefined, world, player)).toBe('noKey');
+    expect(await foestatsPlayer(fetch, '', world, player)).toBe('noKey');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('tells a refused key as invalid and a reached limit', async () => {
+    expect(await foestatsPlayer(answer(401), KEY, world, player)).toBe('keyInvalid');
+    expect(await foestatsPlayer(answer(403, '<html>Forbidden</html>'), KEY, world, player)).toBe('keyInvalid');
+    expect(await foestatsPlayer(answer(429), KEY, world, player)).toBe('limit');
   });
 
   it('tells a player foestats does not know', async () => {
-    const missing = foestatsApi(async () => response(404, JSON.stringify({ error: 'Player not found' })));
-    expect(await missing.player(world, player)).toBe('unknown');
+    expect(await foestatsPlayer(answer(404, '{"error":"Player not found"}'), KEY, world, player)).toBe('unknown');
   });
 
   it('tells foestats unreachable instead of failing', async () => {
-    const blocked = foestatsApi(async () => response(403, '<html>Cloudflare</html>'));
-    expect(await blocked.player(world, player)).toBe('unreachable');
-    const sessionRequired = foestatsApi(async () =>
-      response(403, JSON.stringify({ error: 'Session required', sessionRequired: true, reason: 'missing' })),
-    );
-    expect(await sessionRequired.player(world, player)).toBe('unreachable');
-    const down = foestatsApi(async () => response(503, ''));
-    expect(await down.player(world, player)).toBe('unreachable');
-    const html = foestatsApi(async () => response(200, '<html>'));
-    expect(await html.player(world, player)).toBe('unreachable');
-    const offline = foestatsApi(async () => {
+    expect(await foestatsPlayer(answer(503), KEY, world, player)).toBe('unreachable');
+    expect(await foestatsPlayer(answer(200, '<html>'), KEY, world, player)).toBe('unreachable');
+    const offline = vi.fn<FetchLike>(async () => {
       throw new TypeError('Failed to fetch');
     });
-    expect(await offline.player(world, player)).toBe('unreachable');
+    expect(await foestatsPlayer(offline, KEY, world, player)).toBe('unreachable');
+  });
+});
+
+describe('checkFoestatsKey', () => {
+  const KEY = 'fdb_test';
+  const answer = (status: number) => vi.fn<FetchLike>(async () => response(status, '{}'));
+
+  // the API allows caching for 30 minutes and varies by encoding only: from the browser cache any key answered 200
+  it('asks the worlds of the region of the world with the key as bearer, without cookies, past the cache', async () => {
+    const fetch = answer(200);
+    expect(await checkFoestatsKey(fetch, KEY, worldId('de20'))).toBe('valid');
+    expect(fetch).toHaveBeenCalledWith(
+      'https://api.forge-db.com/api/worlds/de',
+      expect.objectContaining({
+        credentials: 'omit',
+        cache: 'no-store',
+        headers: expect.objectContaining({ authorization: 'Bearer fdb_test' }),
+      }),
+    );
+  });
+
+  it('tells invalid, limit and unreachable, and sends nothing without a key', async () => {
+    expect(await checkFoestatsKey(answer(401), KEY, worldId('de20'))).toBe('invalid');
+    expect(await checkFoestatsKey(answer(403), KEY, worldId('de20'))).toBe('invalid');
+    expect(await checkFoestatsKey(answer(429), KEY, worldId('de20'))).toBe('limit');
+    expect(await checkFoestatsKey(answer(500), KEY, worldId('de20'))).toBe('unreachable');
+    expect(await checkFoestatsKey(answer(404), KEY, worldId('de20'))).toBe('unreachable');
+    const offline = vi.fn<FetchLike>(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    expect(await checkFoestatsKey(offline, KEY, worldId('de20'))).toBe('unreachable');
+    const unused = answer(200);
+    expect(await checkFoestatsKey(unused, undefined, worldId('de20'))).toBe('noKey');
+    expect(unused).not.toHaveBeenCalled();
   });
 });
 

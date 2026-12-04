@@ -434,7 +434,17 @@ export interface FoestatsDay {
  * (foestats: the snapshot day, ScoreDB: up to 30 days) and replace stored values of the same day; `before` is a day
  * worked out from changes (foestats: the day before the snapshot) and only fills a gap.
  */
-export type FoestatsOutcome = 'unreachable' | 'unknown' | { days: FoestatsDay[]; before?: FoestatsDay };
+/**
+ * Why foestats could not be asked or did not deliver, by the key of the user (Nutzer, 2026-12-03): no key stored, the key
+ * refused (401, 403), the daily limit reached (429). None of them is kept as an answer about the player.
+ */
+export type FoestatsProblem = 'noKey' | 'keyInvalid' | 'limit';
+
+export type FoestatsOutcome =
+  | 'unreachable'
+  | 'unknown'
+  | FoestatsProblem
+  | { days: FoestatsDay[]; before?: FoestatsDay };
 
 /** The last time foestats was asked about a player. */
 export interface FoestatsFetch {
@@ -480,7 +490,12 @@ export interface GreatBuildingListRow {
 export interface FoestatsState {
   unreachable: boolean;
   unknown: boolean;
+  /** why the site cannot deliver now; missing when nothing stands in the way */
+  problem?: FoestatsProblem;
 }
+
+/** what the check of a newly entered foestats key came to */
+export type FoestatsKeyCheck = 'valid' | 'invalid' | 'limit' | 'unreachable' | 'noKey';
 
 /** One write of the notes: rows to put and keys to delete, applied together. */
 export interface NoteChanges {

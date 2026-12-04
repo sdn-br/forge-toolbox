@@ -201,6 +201,7 @@ describe('takeover of the old store in the service worker', () => {
         now: () => 1000,
         fetchText: async () => '',
         fetchPage: async () => ({ ok: false, status: 503, text: async () => '' }),
+        apiKey: async () => undefined,
       },
       logError: vi.fn(),
     });

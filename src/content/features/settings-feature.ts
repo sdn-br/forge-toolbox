@@ -22,6 +22,10 @@ import { keepKeys } from '../ui/inputs';
 /** settings: a column of module icons, the chosen module beside it */
 const settingsCss = `
 p.setting-hint { margin: 0 0 4px 22px; }
+/* the result of a check beside its field, in the same line */
+.key-status svg { width: 14px; height: 14px; vertical-align: middle; }
+.key-status.good { color: var(--good); }
+.key-status.bad { color: var(--bad); }
 /* the answers of a question stay side by side, so they never part across two lines */
 .answers { white-space: nowrap; }
 /* settings: a column of module icons, the chosen module beside it */

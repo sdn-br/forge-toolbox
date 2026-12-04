@@ -20,6 +20,7 @@ export function workerCalls(open: (name: string) => ToolboxDb = openDb): { call:
       now: () => 1000,
       fetchText: async () => '',
       fetchPage: async () => ({ ok: false, status: 503, text: async () => '' }),
+      apiKey: async () => undefined,
     },
     logError: () => {},
   });
