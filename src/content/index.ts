@@ -50,6 +50,7 @@ import { gbOwnShareFeature } from './features/gb-own-share';
 import { gbPowerLevelFeature } from './features/gb-power-level';
 import { investmentsFeature } from './features/investments';
 import { notesFeature } from './features/notes';
+import { playersFeature } from './features/players';
 import { pvpFeature } from './features/pvp';
 import { RECORD, RECORD_REQUESTS, recorderFeature } from './features/recorder';
 import { sabotageFeature } from './features/sabotage';
@@ -71,6 +72,7 @@ const features = (copy: ProfileCopy): Feature[] => [
   contributionWarningFeature,
   doubleFpLockFeature,
   notesFeature,
+  playersFeature,
   cityMapFeature,
   buildingSearchFeature,
   gbCalculatorFeature,
