@@ -5,7 +5,8 @@ import { formatNumber, formatPercent, t } from '../../core/texts';
 import type { ArmyValues } from '../../domain/assess-city';
 import { battleDetailsView } from '../../ui/battle-details';
 import { headerIcons, icons } from '../../ui/icons';
-import { externalLink, guildTag } from '../../ui/links';
+import { guildTag } from '../../ui/links';
+import { playerLink } from '../../ui/player-link';
 import { plunderCard } from '../../ui/plunder';
 import { pvpMarks } from '../../ui/pvp-marks';
 import { tabBar } from '../../ui/tabs';
@@ -196,7 +197,7 @@ export function sabotageView(
   if (!vm) return html`<p class="muted">${t('sabotage.noVisit')}</p>`;
   return html`
     <div class="visit-top">
-      <p class="visit-name"><span><b>${externalLink(vm.player.owner, vm.player.ownerUrl)}</b>${
+      <p class="visit-name"><span><b>${playerLink(vm.player.owner, vm.player.ownerUrl, vm.player.ownerOpen)}</b>${
         vm.player.ownerGuild ? html` ${guildTag(vm.player.ownerGuild)}` : ''
       }${
         vm.player.friendInvited

@@ -4,7 +4,8 @@ import { ALL_REACH } from '../../domain/reach';
 import { PLAYER_GROUP, playerPageId } from '../../stores/notes';
 import { icons } from '../../ui/icons';
 import { NoteEditor } from '../../ui/note-editor';
-import { LINK_SETTING, linkSite } from '../shared/settings';
+import { onPlayerLinksChange, playerOpener } from '../shared/cockpit';
+import { linkSite } from '../shared/settings';
 import { notesCss } from './styles';
 import { type NotesActions, notesView } from './view';
 import { type NotesUi, type NotesVm, notesViewModel } from './view-model';
@@ -26,6 +27,7 @@ export const notesFeature: Feature = {
         player: (id) => ctx.players.get(id),
         players: ui.picker === undefined ? [] : ctx.players.list().filter((p) => p.world === ctx.world),
         me: ctx.session.current?.playerId,
+        openPlayer: playerOpener(ctx),
         now: Date.now(),
       });
 
@@ -46,10 +48,8 @@ export const notesFeature: Feature = {
       render,
     });
     const editor = new NoteEditor(() => box.update());
-    // the links of the names follow the chosen site
-    ctx.settings.onChange((key) => {
-      if (key === LINK_SETTING.key) box.update();
-    });
+    // the links of the names follow the chosen site and the player cockpit switch
+    onPlayerLinksChange(ctx.settings, () => box.update());
 
     const editorFor = (page: NonNullable<NotesVm['page']>) =>
       editor.render({

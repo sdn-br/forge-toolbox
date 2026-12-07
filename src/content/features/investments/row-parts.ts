@@ -7,9 +7,9 @@ import { growthTag, progressCell } from '../../ui/fp-bar';
 import { headerIcons } from '../../ui/icons';
 import { buildingCell, ignoredFilter, rowTip } from '../../ui/ignore';
 import { searchField } from '../../ui/inputs';
-import { externalLink } from '../../ui/links';
 import { ownerMarks } from '../../ui/owner-line';
 import { pickButton } from '../../ui/pick';
+import { playerLink } from '../../ui/player-link';
 import { relationToggles, TOGGLE_ICONS } from '../../ui/relations';
 import { type Sort, type SortColumn, sortHeads } from '../../ui/sortable';
 import { markCell, markedFilter } from '../../ui/star';
@@ -53,7 +53,7 @@ export const ownerCell = (
   actions: GbRowActions,
   pick?: { field: string; pickPlayer: LeadActions['pickPlayer'] },
 ) =>
-  html`<td class="name-cell" data-tip=${[r.ownerTip, rowTip(r)].filter(Boolean).join('\n')}><span class="row-name">${externalLink(r.ownerName, r.ownerUrl)}${ownerMarks(
+  html`<td class="name-cell" data-tip=${[r.ownerTip, rowTip(r)].filter(Boolean).join('\n')}><span class="row-name">${playerLink(r.ownerName, r.ownerUrl, r.ownerOpen)}${ownerMarks(
     r.ownerIgnored === undefined ? {} : { ownerMarked: r.ownerMarked, ownerIgnored: r.ownerIgnored },
     (marked) => actions.markPlayer(r.owner, marked),
     (ignored) => actions.ignorePlayer(r.owner, ignored),

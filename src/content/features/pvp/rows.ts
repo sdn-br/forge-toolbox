@@ -5,9 +5,10 @@ import { type BuildingDefId, type EraId, type PlayerId, playerId } from '../../.
 import type { ArenaLogEntry, OpponentScope, Player } from '../../../shared/model';
 import { sameName, type TextKey, t, textFilter } from '../../core/texts';
 import { headerIcons } from '../../ui/icons';
-import { externalLink, nameWithGuild } from '../../ui/links';
+import { nameWithGuild } from '../../ui/links';
 import { plainText } from '../../ui/markdown';
 import { pickButton } from '../../ui/pick';
+import { playerLink } from '../../ui/player-link';
 import { pvpMarks } from '../../ui/pvp-marks';
 import { type RowWindow, windowedRows } from '../../ui/windowed-rows';
 import type { UnitInfo } from '../shared/battle-details';
@@ -233,6 +234,8 @@ export interface OpponentVm {
   nameTip: string;
   /** the opponent's page at foestats */
   url: string;
+  /** opens the opponent in the player cockpit; missing while the cockpit is off */
+  open?: () => void;
   /** the opponent's note as plain text, empty when there is none */
   note: string;
   /** the PvP marks; undefined for a player the store does not know, who cannot be marked */
@@ -244,11 +247,13 @@ export interface OpponentVm {
 
 export function opponentVm(input: ViewInput, id: PlayerId): OpponentVm {
   const name = nameOf(input, id);
+  const open = input.lookups.playerOpen?.(id, name);
   return {
     opponent: id,
     name,
     nameTip: nameWithGuild(name, input.lookups.playerGuild(id)?.name),
     url: input.lookups.playerUrl(id),
+    ...(open && { open }),
     note: plainText(input.note(id) ?? ''),
     plunderWorthy: input.lookups.plunderWorthy(id),
     noAttack: input.lookups.noAttack(id),
@@ -267,7 +272,7 @@ export const opponentCell = (
     (value) => actions.noAttackPlayer(r.opponent, value),
   ),
 ) =>
-  html`<td class="name-cell" data-tip=${r.nameTip}><span class="row-name">${externalLink(r.name, r.url)}${marks}${pickButton(
+  html`<td class="name-cell" data-tip=${r.nameTip}><span class="row-name">${playerLink(r.name, r.url, r.open)}${marks}${pickButton(
     r.name,
     r.picked,
     actions.pickPlayer,

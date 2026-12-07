@@ -9,8 +9,8 @@ import { PlayerNoteCard } from '../../ui/note-card';
 import { rowWindow } from '../../ui/windowed-rows';
 import { catalogUnits } from '../shared/battle-details';
 import { buildingImage } from '../shared/building-image';
+import { onPlayerLinksChange } from '../shared/cockpit';
 import { playerLookups, playerRowActions } from '../shared/player-lookups';
-import { LINK_SETTING } from '../shared/settings';
 import type { ArenaHistoryVm } from './arena/history';
 import { createArenaSection } from './arena/section';
 import { type DefensePanelVm, defensePanelVm } from './arena/view-model';
@@ -326,10 +326,8 @@ export const pvpFeature: Feature = {
     };
     ctx.bus.on('session.started', prune);
     keep.onChange(prune);
-    // the links of the names follow the chosen site
-    ctx.settings.onChange((key) => {
-      if (key === LINK_SETTING.key) rebuild();
-    });
+    // the links of the names follow the chosen site and the player cockpit switch
+    onPlayerLinksChange(ctx.settings, rebuild);
 
     // The game traffic names no opponent before the battle starts, so the box opens on the battles to search them
     // there. When the page module reads the opponent from the game engine, the box shows that opponent alone.

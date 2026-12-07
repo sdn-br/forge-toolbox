@@ -128,10 +128,13 @@ export function sabotageViewModel({
   const guild = lookups.playerGuild(city.owner);
   const plunderWorthy = lookups.plunderWorthy(city.owner);
   const noAttack = lookups.noAttack(city.owner);
+  const owner = lookups.playerName(city.owner) ?? '';
+  const ownerOpen = lookups.playerOpen?.(city.owner, owner);
   return {
     player: {
-      owner: lookups.playerName(city.owner) ?? '',
+      owner,
       ownerUrl: lookups.playerUrl(city.owner),
+      ...(ownerOpen && { ownerOpen }),
       ...(guild && { ownerGuild: guild }),
       era: catalog.eraName(city.era),
       ...(plunderWorthy !== undefined && { plunderWorthy }),

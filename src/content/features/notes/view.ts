@@ -5,7 +5,8 @@ import type { ReachFilter } from '../../domain/reach';
 import { iconButton } from '../../ui/buttons';
 import { headerIcons } from '../../ui/icons';
 import { autofocus, keepKeys, searchField } from '../../ui/inputs';
-import { externalLink, guildTag } from '../../ui/links';
+import { guildTag } from '../../ui/links';
+import { playerLink } from '../../ui/player-link';
 import { relationIcons, relationToggles } from '../../ui/relations';
 import type { NotesVm, PageVm, PickerVm, ResultVm, RowVm, TabVm } from './view-model';
 
@@ -108,7 +109,7 @@ function pageHead(page: PageVm, actions: NotesActions) {
   if (page.player) {
     const p = page.player;
     const guild = p.guild ? html`<br />${guildTag(p.guild)}` : '';
-    return html`<p><b>${externalLink(p.name, p.url)}</b> <span class="rel-icons">${relationIcons(p.relations, p.friendInvited)}</span>${guild}
+    return html`<p><b>${playerLink(p.name, p.url, p.open)}</b> <span class="rel-icons">${relationIcons(p.relations, p.friendInvited)}</span>${guild}
       ${page.when ? html`<br /><span class="muted">${t('notes.changed', { when: page.when })}</span>` : ''}</p>`;
   }
   return html`<p><input class="title" .value=${page.title}
