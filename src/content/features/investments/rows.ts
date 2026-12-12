@@ -282,7 +282,7 @@ export function createTabState<C extends string, F extends object>(
     measure,
   };
 
-  return <V extends { scroll: RowWindow }>(
+  const draw = <V extends { scroll: RowWindow }>(
     vm: (choices: TabChoices<C, F>) => V,
     view: (vm: V, actions: RowActions<C, F>) => TemplateResult,
   ): TemplateResult => {
@@ -290,4 +290,6 @@ export function createTabState<C extends string, F extends object>(
     scroll = drawn.scroll.top;
     return view(drawn, actions);
   };
+  /** puts a name into the player field, as the funnel of a row does (the player cockpit opens a tab with it) */
+  return Object.assign(draw, { pickPlayer: actions.pickPlayer });
 }

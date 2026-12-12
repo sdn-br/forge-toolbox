@@ -54,6 +54,19 @@ export class FoestatsStore {
   }
 
   /**
+   * The days stored about a player no view asked about this page load, read without asking any site (the player
+   * cockpit, which is no view that asks). Nothing is kept for a player without stored days; a player with a record
+   * keeps it.
+   */
+  async stored(player: PlayerId): Promise<void> {
+    if (this.records.has(player)) return;
+    const days = await this.persistence.history(this.world, player);
+    if (this.records.has(player) || days.length === 0) return;
+    this.records.set(player, { days, unreachable: false, unknown: false, loading: false });
+    this.bus.emit('foestats.updated', { player });
+  }
+
+  /**
    * a view shows the player: bring the days up to date from `source` and read them; a second view of a player running
    * waits for the first
    */

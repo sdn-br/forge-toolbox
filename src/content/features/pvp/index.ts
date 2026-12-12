@@ -57,6 +57,13 @@ export const OPEN_WITH_ARENA = toggleDef({
 const NAME_ROOM = 120;
 /** the battles table, the body padding 16, the two scroll buttons with their gap 26 and 20 for the cell padding */
 const WIDTH = BATTLES_MIN_WIDTH + 16 + 26 + 20 + NAME_ROOM;
+declare module '../../core/shell' {
+  interface OpenableBoxes {
+    /** the player cockpit ("In PvP zeigen"): the battles of the player named, as if the name were typed */
+    pvp: [name: string];
+  }
+}
+
 /** rows in view: the box has a fixed size, its height follows from them (Nutzer, 2026-11-01) */
 export const VISIBLE_ROWS = 12;
 /** a slice holds this many windows of rows above and below the one in view, so scrolling reads only now and then */
@@ -335,6 +342,15 @@ export const pvpFeature: Feature = {
       if (kind !== 'pvp' || !openWithArmy.get()) return;
       box.open();
       actions.tab('battles');
+    });
+    // "In PvP zeigen" in the player cockpit: the battles tab with all toggles on and the player's name in the field
+    ctx.registerOpen('pvp', (name) => {
+      if (!box.isOpen) {
+        arenaKind = 'attack';
+        box.open();
+      }
+      if (tab !== 'battles') actions.tab('battles');
+      setFilter({ ...NO_FILTER, name });
     });
     ctx.bus.on('army.target', ({ opponent, kind }) => {
       if (kind !== 'pvp' || !box.isOpen || !openWithArmy.get()) return;

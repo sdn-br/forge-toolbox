@@ -15,6 +15,8 @@ import {
 
 export interface MineSection {
   render(frame: TabFrame, investments: Investments): TemplateResult;
+  /** puts the name into the player field */
+  pickPlayer(name: string): void;
 }
 
 export function createMineSection(ctx: FeatureContext, box: Box, measure: InvestmentsActions['measure']): MineSection {
@@ -27,6 +29,7 @@ export function createMineSection(ctx: FeatureContext, box: Box, measure: Invest
   });
   const rows = lastResult<MineRows>();
   return {
+    pickPlayer: draw.pickPlayer,
     render: ({ lookups, visible, now, revision }, investments) =>
       draw((choices) => {
         const input = {

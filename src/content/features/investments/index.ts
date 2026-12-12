@@ -30,6 +30,13 @@ export const OPEN_WITH_LIST = toggleDef({
   label: 'investments.openSetting',
   default: true,
 });
+declare module '../../core/shell' {
+  interface OpenableBoxes {
+    /** the player cockpit: a tab of the box with the player field set to a name */
+    investments: [tab: 'mine' | 'possible', player: string];
+  }
+}
+
 /** view choice: the tab; each tab keeps its own filters */
 const TAB = 'investments.tab';
 
@@ -194,6 +201,14 @@ export const investmentsFeature: Feature = {
     ctx.bus.on('player.updated', relookup);
     // the links of the names follow the chosen site and the player cockpit switch
     onPlayerLinksChange(ctx.settings, relookup);
+    // "Mögliche Investitionen" and "Meine Investitionen" in the player cockpit: that tab, filtered to the player
+    ctx.registerOpen('investments', (next, player) => {
+      showTab(next);
+      (next === 'mine' ? mine : possible).pickPlayer(player);
+      if (box.isOpen) return box.update();
+      box.open();
+      opened();
+    });
     ctx.menu.add({
       id: 'investments',
       icon: ICON,
