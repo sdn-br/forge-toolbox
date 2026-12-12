@@ -43,6 +43,21 @@ export const LINK_SETTING = choiceDef({
 export const linkSite = (settings: Settings): DataSource =>
   settings.defs.includes(LINK_SETTING) ? settings.of(LINK_SETTING).get() : 'foestats';
 
+/**
+ * Besuchte Stadt: show the army values, computed and measured; the player cockpit's Kampf block follows it while the
+ * box of Besuchte Stadt registers it, else shows them
+ */
+export const SHOW_ARMY = toggleDef({
+  key: 'sabotage.showArmy',
+  group: 'sabotage.title',
+  label: 'sabotage.showArmy',
+  default: true,
+});
+
+/** whether the army values show; on while the setting is not registered */
+export const showArmy = (settings: Settings): boolean =>
+  !settings.defs.includes(SHOW_ARMY) || settings.of(SHOW_ARMY).get();
+
 /** the settings of the Eigenanteil group the factors rest on */
 export const FACTOR = numberDef({
   key: 'gbOwn.factor',

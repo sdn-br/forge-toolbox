@@ -11,6 +11,7 @@ import { PlayerNoteCard } from '../../ui/note-card';
 import { clampTop } from '../../ui/windowed-rows';
 import { onPlayerLinksChange } from '../shared/cockpit';
 import { playerLookups, playerRowActions } from '../shared/player-lookups';
+import { SHOW_ARMY } from '../shared/settings';
 import { sabotageCss } from './styles';
 import { type PlunderMarks, type SabotageTab, type SabotageUi, sabotageView, VISIBLE_ROWS } from './view';
 import { type SabotageVm, sabotageViewModel } from './view-model';
@@ -29,12 +30,7 @@ export const AUTO_OPEN = toggleDef({
   label: 'sabotage.autoOpen',
   default: true,
 });
-export const SHOW_ARMY = toggleDef({
-  key: 'sabotage.showArmy',
-  group: 'sabotage.title',
-  label: 'sabotage.showArmy',
-  default: true,
-});
+export { SHOW_ARMY };
 
 export const sabotageFeature: Feature = {
   id: ID,
