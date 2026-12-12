@@ -31,7 +31,8 @@ function setup(before?: (env: Env) => void) {
   playersFeature.setup(env.ctx);
   const box = () => env.boxes.get('players') as NonNullable<ReturnType<typeof env.boxes.get>>;
   const root = () => box().root;
-  const tabLabels = () => [...root().querySelectorAll('.tabs button')].map((b) => b.textContent?.trim());
+  const tabLabels = () =>
+    [...root().querySelectorAll('.tabs:not(.pl-sub-tabs) button')].map((b) => b.textContent?.trim());
   const rowNames = () => [...root().querySelectorAll('.pl-table tbody td.pl-name')].map((td) => td.textContent?.trim());
   const typeSearch = (text: string) => {
     const input = root().querySelector('input[type=search]') as HTMLInputElement;
@@ -138,7 +139,7 @@ describe('player cockpit', () => {
       box().click('Suche');
       ctx.open('players', playerId(2), 'Bert');
       expect(tabLabels()).toEqual(['Suche', 'Bert']);
-      expect(box().root.querySelector('.tabs button.active')?.textContent?.trim()).toBe('Bert');
+      expect(box().root.querySelector('.tabs:not(.pl-sub-tabs) button.active')?.textContent?.trim()).toBe('Bert');
     });
 
     it('closes a tab with its close icon', () => {
@@ -216,7 +217,7 @@ describe('player cockpit', () => {
       });
       second.menu('players');
       expect(second.tabLabels()).toEqual(['Suche', 'Bert', 'Carla']);
-      expect(second.root().querySelector('.tabs button.active')?.textContent?.trim()).toBe('Carla');
+      expect(second.root().querySelector('.tabs:not(.pl-sub-tabs) button.active')?.textContent?.trim()).toBe('Carla');
     });
   });
 
@@ -276,10 +277,9 @@ describe('player names in the boxes', () => {
     notes.follow('Bert');
     const cockpit = boxes.get('players') as NonNullable<ReturnType<typeof boxes.get>>;
     expect(cockpit.box.isOpen).toBe(true);
-    expect([...cockpit.root.querySelectorAll('.tabs button')].map((b) => b.textContent?.trim())).toEqual([
-      'Suche',
-      'Bert',
-    ]);
+    expect(
+      [...cockpit.root.querySelectorAll('.tabs:not(.pl-sub-tabs) button')].map((b) => b.textContent?.trim()),
+    ).toEqual(['Suche', 'Bert']);
   });
 
   it('the owner line of the great building boxes carries what opens the owner only while the lookups offer it', () => {

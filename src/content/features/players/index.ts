@@ -10,6 +10,7 @@ import { icons } from '../../ui/icons';
 import { clampTop } from '../../ui/windowed-rows';
 import { COCKPIT_GROUP, COCKPIT_SETTING, onPlayerLinksChange } from '../shared/cockpit';
 import { linkSite } from '../shared/settings';
+import { playerTabs } from './player-tab';
 import { playersCss } from './styles';
 import { type CockpitTabs, closeTab, openPlayer, restoreTabs, SEARCH, saveTabs, showTab } from './tabs';
 import { type PlayersActions, playersView } from './view';
@@ -34,6 +35,8 @@ export const playersFeature: Feature = {
     const search: SearchUi = { text: '', relation: ALL_REACH, top: 0 };
 
     const setTabs = (next: CockpitTabs) => {
+      if (next.active !== tabs.active) subTabs.switched();
+      for (const tab of tabs.open) if (!next.open.some((n) => n.id === tab.id)) subTabs.forget(tab.id);
       tabs = next;
       ctx.ui.savePref(TABS_PREF, saveTabs(tabs));
       box.update();
@@ -62,21 +65,15 @@ export const playersFeature: Feature = {
         );
       const player = known(active) ? ctx.players.get(active) : undefined;
       const site = linkSite(ctx.settings);
-      return playersView(
-        bar,
-        {
-          kind: 'player',
-          vm: headViewModel({
-            id: active,
-            name: tabs.open.find((tab) => tab.id === active)?.name ?? '',
-            player,
-            playerUrl: (id) => sourcePlayerUrl(site, ctx.world, id),
-            guildUrl: (p) => (p.guild ? sourceGuildUrl(site, ctx.world, p.guild.id) : ''),
-            eraName: (era) => ctx.catalog.eraName(era),
-          }),
-        },
-        actions,
-      );
+      const head = headViewModel({
+        id: active,
+        name: tabs.open.find((tab) => tab.id === active)?.name ?? '',
+        player,
+        playerUrl: (id) => sourcePlayerUrl(site, ctx.world, id),
+        guildUrl: (p) => (p.guild ? sourceGuildUrl(site, ctx.world, p.guild.id) : ''),
+        eraName: (era) => ctx.catalog.eraName(era),
+      });
+      return playersView(bar, { kind: 'player', vm: head, sub: subTabs.render(active, head.name) }, actions);
     };
 
     const box = ctx.createBox({
@@ -115,15 +112,23 @@ export const playersFeature: Feature = {
       flag: (id, kind, value) => {
         ctx.players.setFlag(id, kind, value);
       },
+      sub: (id, key) => subTabs.pick(id, key),
+      pvp: (name) => ctx.open('pvp', name),
+      investments: (tab, name) => ctx.open('investments', tab, name),
     };
+    const subTabs = playerTabs(
+      ctx,
+      () => (tabs.active === SEARCH ? undefined : tabs.active),
+      () => box.isOpen,
+      () => box.update(),
+    );
 
     // a name in any box: open the box if closed, show the player's tab or add one (decision 12)
     ctx.registerOpen('players', (id, name) => {
       if (!enabled.get()) return;
-      tabs = openPlayer(tabs, id, name);
-      ctx.ui.savePref(TABS_PREF, saveTabs(tabs));
-      if (box.isOpen) box.update();
-      else box.open();
+      // a closed box draws nothing on the update, it draws when it opens
+      setTabs(openPlayer(tabs, id, name));
+      if (!box.isOpen) box.open();
     });
 
     enabled.onChange(() => {

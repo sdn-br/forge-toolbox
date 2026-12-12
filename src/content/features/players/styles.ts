@@ -1,5 +1,27 @@
 // The look of the player cockpit: the tabs with their close icon, the search table and the head of a player.
 export const playersCss = `
+/* The body does not scroll: the tab bar and the head of a player stand above the content area, which scrolls when it is
+   taller than the box may be. After a switch of sub tab the area has the height of the one before (inline), as in
+   Besuchte Stadt; popped out, the window decides. */
+.body { display: flex; flex-direction: column; overflow: hidden; }
+.body > * { flex: none; }
+.body > :is(.pl-sub, .pl-search) { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.box.popped .pl-sub { height: auto !important; }
+.tabs.pl-sub-tabs { margin-top: 8px; }
+.pl-sub h2 { font-size: 12px; margin: 10px 0 4px; color: var(--accent); }
+/* the activity line of the LG-Rechner starts with a line break, which has no line before it here */
+.pl-activity { margin: 0; }
+.pl-activity > br:first-child { display: none; }
+.pl-week { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 12px; }
+.pl-week .good { color: var(--good); }
+.pl-week .bad { color: var(--bad); }
+.pl-links { display: flex; gap: 12px; margin-top: 8px; }
+.pl-gbs { width: 100%; table-layout: fixed; }
+.pl-gbs td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-gbs th:nth-child(2) { width: 42px; }
+.pl-gbs th:nth-child(3) { width: 96px; }
+.pl-gbs th:nth-child(4) { width: 62px; }
+.pl-gbs th:nth-child(5) { width: 64px; }
 /* a player tab: the name shortened to fit, the close icon after it */
 .tabs button.player-tab { display: inline-flex; align-items: center; gap: 4px; max-width: 110px; }
 .tabs .tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

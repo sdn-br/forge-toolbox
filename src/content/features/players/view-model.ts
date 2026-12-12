@@ -1,11 +1,13 @@
 // What the player cockpit shows: the rows of the tab "Suche" and the head of a player tab, from the stores.
-import type { EraId, PlayerId, WorldId } from '../../../shared/ids';
-import type { Player, Relations } from '../../../shared/model';
-import { compareText, formatNumber, formatWhen, t, textFilter } from '../../core/texts';
+import type { BuildingDefId, EraId, PlayerId, WorldId } from '../../../shared/ids';
+import type { KnownGreatBuilding, Player, Relations } from '../../../shared/model';
+import { compareText, formatAgeShort, formatNumber, formatWhen, t, textFilter } from '../../core/texts';
 import { passesReach, type ReachFilter, reasonsOf } from '../../domain/reach';
 import type { FlagKind } from '../../stores/players';
+import { type ProgressVm, progressVm } from '../../ui/fp-bar';
 import { plainText } from '../../ui/markdown';
 import { type RowWindow, rowsIn, rowWindow } from '../../ui/windowed-rows';
+import type { PvpWeek } from './pvp-week';
 import { type CockpitTabs, SEARCH } from './tabs';
 
 /** rows of the search the window shows; the box is not resizable, so a fixed count like the PvP box */
@@ -152,3 +154,47 @@ export const tabsViewModel = (tabs: CockpitTabs, name: (id: PlayerId) => string 
     active: tabs.active === tab.id,
   })),
 ];
+
+/** the sub tabs below the head of a player tab (decision 8); a new player tab starts on the overview (decision 13) */
+export const SUB_TABS = ['overview', 'fight', 'gbs'] as const;
+export type SubTab = (typeof SUB_TABS)[number];
+
+export interface GbRowVm extends ProgressVm {
+  name: string;
+  level: number;
+  /** "Platz 3" while the own place in this level is known, else empty */
+  place: string;
+  /** "vor 3 Std." since it was last seen */
+  seen: string;
+}
+
+export interface GbsInput {
+  buildings: KnownGreatBuilding[];
+  name: (def: BuildingDefId) => string;
+  now: number;
+}
+
+/** the known great buildings of the player, the highest level first, then by name (decision 17) */
+export const gbsViewModel = ({ buildings, name, now }: GbsInput): GbRowVm[] =>
+  buildings
+    .map((b) => ({
+      name: name(b.def),
+      level: b.level,
+      ...progressVm(b.invested, b.required),
+      place: b.contribution ? t('players.gbs.rank', { rank: b.contribution.rank }) : '',
+      seen: t('investments.ago', { duration: formatAgeShort(now - b.seenAt) }),
+    }))
+    .sort((a, b) => b.level - a.level || compareText(a.name, b.name));
+
+/** the three lines of the short statistic, each with its two counts or the one count */
+export interface WeekVm {
+  mine: [string, string];
+  his: [string, string];
+  plunders: string;
+}
+
+export const weekViewModel = (w: PvpWeek): WeekVm => ({
+  mine: [t('players.week.won', { count: w.won }), t('players.week.lost', { count: w.lost })],
+  his: [t('players.week.repelled', { count: w.repelled }), t('players.week.broken', { count: w.broken })],
+  plunders: formatNumber(w.plunders),
+});
