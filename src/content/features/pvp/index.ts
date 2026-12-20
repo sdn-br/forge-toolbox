@@ -9,8 +9,8 @@ import { PlayerNoteCard } from '../../ui/note-card';
 import { rowWindow } from '../../ui/windowed-rows';
 import { catalogUnits } from '../shared/battle-details';
 import { buildingImage } from '../shared/building-image';
+import { onPlayerLinksChange } from '../shared/cockpit';
 import { playerLookups, playerRowActions } from '../shared/player-lookups';
-import { LINK_SETTING } from '../shared/settings';
 import type { ArenaHistoryVm } from './arena/history';
 import { createArenaSection } from './arena/section';
 import { type DefensePanelVm, defensePanelVm } from './arena/view-model';
@@ -57,6 +57,13 @@ export const OPEN_WITH_ARENA = toggleDef({
 const NAME_ROOM = 120;
 /** the battles table, the body padding 16, the two scroll buttons with their gap 26 and 20 for the cell padding */
 const WIDTH = BATTLES_MIN_WIDTH + 16 + 26 + 20 + NAME_ROOM;
+declare module '../../core/shell' {
+  interface OpenableBoxes {
+    /** the player cockpit ("In PvP zeigen"): the battles of the player named, as if the name were typed */
+    pvp: [name: string];
+  }
+}
+
 /** rows in view: the box has a fixed size, its height follows from them (Nutzer, 2026-11-01) */
 export const VISIBLE_ROWS = 12;
 /** a slice holds this many windows of rows above and below the one in view, so scrolling reads only now and then */
@@ -326,10 +333,8 @@ export const pvpFeature: Feature = {
     };
     ctx.bus.on('session.started', prune);
     keep.onChange(prune);
-    // the links of the names follow the chosen site
-    ctx.settings.onChange((key) => {
-      if (key === LINK_SETTING.key) rebuild();
-    });
+    // the links of the names follow the chosen site and the player cockpit switch
+    onPlayerLinksChange(ctx.settings, rebuild);
 
     // The game traffic names no opponent before the battle starts, so the box opens on the battles to search them
     // there. When the page module reads the opponent from the game engine, the box shows that opponent alone.
@@ -337,6 +342,15 @@ export const pvpFeature: Feature = {
       if (kind !== 'pvp' || !openWithArmy.get()) return;
       box.open();
       actions.tab('battles');
+    });
+    // "In PvP zeigen" in the player cockpit: the battles tab with all toggles on and the player's name in the field
+    ctx.registerOpen('pvp', (name) => {
+      if (!box.isOpen) {
+        arenaKind = 'attack';
+        box.open();
+      }
+      if (tab !== 'battles') actions.tab('battles');
+      setFilter({ ...NO_FILTER, name });
     });
     ctx.bus.on('army.target', ({ opponent, kind }) => {
       if (kind !== 'pvp' || !box.isOpen || !openWithArmy.get()) return;

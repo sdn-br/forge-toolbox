@@ -93,6 +93,10 @@ input.num, input[type=number] { text-align: right; }
 .note p, .note ul, .note ol { margin: 2px 0; }
 .note ul, .note ol { padding-left: 18px; }
 .note a, a { color: var(--accent); }
+/* a player's name that opens the player cockpit, and the small icon beside it to the player's page (ui/player-link.ts) */
+a.ext-link { flex: none; display: inline-block; margin-left: 3px; color: var(--muted); vertical-align: -1px; }
+a.ext-link:hover { color: var(--accent); }
+a.ext-link svg { display: block; width: 11px; height: 11px; }
 .tip { position: fixed; z-index: 2147483647; max-width: 260px; padding: 3px 6px; background: #000d; color: var(--ink);
   font: 12px/1.4 system-ui, sans-serif; border: 1px solid var(--line); border-radius: 4px; pointer-events: none;
   white-space: pre-line; }
@@ -246,7 +250,7 @@ td.snipe-tier.possible { color: var(--warn); }
 .icon-toggles button.on { color: var(--accent); opacity: 1; }
 .icon-toggles button svg { display: block; width: 14px; height: 14px; }
 .row-name { display: flex; align-items: center; }
-.row-name a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row-name a:not(.ext-link) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* the star and the eye in a row, in the PvP box the two PvP marks: 16 px at the right edge like the funnel (which then follows them), faint on row hover or
    focus while off, always in the accent while on. Name cells keep the name's ellipsis and give them their 16 px */
 .row-name .row-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

@@ -8,6 +8,8 @@ export interface MenuItem {
   icon: TemplateResult;
   label: () => string;
   action: () => void;
+  /** the entry is left out while this says so, e.g. a feature switched off in the settings; asked on every drawing */
+  hidden?: () => boolean;
 }
 
 export interface NoticeAction {
@@ -62,6 +64,11 @@ export class Menu {
     this.render();
   }
 
+  /** draws the entries again, after a feature's entry was hidden or shown */
+  update(): void {
+    this.render();
+  }
+
   /**
    * a message next to the menu that stays until the page reloads or an action hides it; `id` names it, so the one who
    * showed it can hide it without hiding another
@@ -94,7 +101,7 @@ export class Menu {
       html`<style>${baseCss}${menuCss}</style>
         <nav class="menu">
           <div class="items">
-            ${this.items.map((i) => html`<button data-tip=${i.label()} aria-label=${i.label()} @click=${i.action}>${i.icon}</button>`)}
+            ${this.items.filter((i) => !i.hidden?.()).map((i) => html`<button data-tip=${i.label()} aria-label=${i.label()} @click=${i.action}>${i.icon}</button>`)}
           </div>
           <button class="handle" aria-label="Forge Toolbox">${toolboxIcon}</button>
         </nav>

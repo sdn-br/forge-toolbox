@@ -171,6 +171,8 @@ export interface CommonRowVm extends ProgressVm {
   /** the owner's name with the guild, for the tooltip of the owner cell */
   ownerTip: string;
   ownerUrl: string;
+  /** opens the owner in the player cockpit; missing while the cockpit is off */
+  ownerOpen?: () => void;
   /** the player put a star on the owner */
   ownerMarked: boolean;
   /** the player ignores the building */
@@ -191,24 +193,32 @@ export interface CommonRowVm extends ProgressVm {
   growthSpan?: GrowthSpan;
 }
 
-export const commonRowVm = (input: Pick<GbLookups, 'playerUrl'>, b: RowBuilding, n: RowNames): CommonRowVm => ({
-  owner: b.owner,
-  entityId: b.entityId,
-  marked: n.marked,
-  ownerName: n.ownerName,
-  ownerTip: nameWithGuild(n.ownerName, n.ownerGuild),
-  ownerUrl: input.playerUrl(b.owner),
-  ownerMarked: n.ownerMarked,
-  ignored: n.ignored,
-  ownerIgnored: n.ownerIgnored,
-  ...ignoreNote(n.ignored, n.ownerIgnored),
-  reasons: n.reasons,
-  reachTip: reachTip(n.reasons),
-  name: n.name,
-  level: b.level,
-  ...progressVm(b.invested, b.required),
-  ...(b.growth !== undefined && { growth: formatNumber(b.growth) }),
-});
+export const commonRowVm = (
+  input: Pick<GbLookups, 'playerUrl' | 'playerOpen'>,
+  b: RowBuilding,
+  n: RowNames,
+): CommonRowVm => {
+  const ownerOpen = input.playerOpen?.(b.owner, n.ownerName);
+  return {
+    owner: b.owner,
+    entityId: b.entityId,
+    marked: n.marked,
+    ownerName: n.ownerName,
+    ownerTip: nameWithGuild(n.ownerName, n.ownerGuild),
+    ownerUrl: input.playerUrl(b.owner),
+    ...(ownerOpen && { ownerOpen }),
+    ownerMarked: n.ownerMarked,
+    ignored: n.ignored,
+    ownerIgnored: n.ownerIgnored,
+    ...ignoreNote(n.ignored, n.ownerIgnored),
+    reasons: n.reasons,
+    reachTip: reachTip(n.reasons),
+    name: n.name,
+    level: b.level,
+    ...progressVm(b.invested, b.required),
+    ...(b.growth !== undefined && { growth: formatNumber(b.growth) }),
+  };
+};
 
 /** what a row of either tab does, and the table and filters around it */
 export interface RowActions<C extends string, F extends object> extends GbRowActions {
@@ -272,7 +282,7 @@ export function createTabState<C extends string, F extends object>(
     measure,
   };
 
-  return <V extends { scroll: RowWindow }>(
+  const draw = <V extends { scroll: RowWindow }>(
     vm: (choices: TabChoices<C, F>) => V,
     view: (vm: V, actions: RowActions<C, F>) => TemplateResult,
   ): TemplateResult => {
@@ -280,4 +290,6 @@ export function createTabState<C extends string, F extends object>(
     scroll = drawn.scroll.top;
     return view(drawn, actions);
   };
+  /** puts a name into the player field, as the funnel of a row does (the player cockpit opens a tab with it) */
+  return Object.assign(draw, { pickPlayer: actions.pickPlayer });
 }

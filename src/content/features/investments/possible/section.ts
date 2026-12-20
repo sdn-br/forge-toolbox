@@ -17,6 +17,8 @@ import {
 
 export interface PossibleSection {
   render(frame: TabFrame, candidates: PossibleInvestment[]): TemplateResult;
+  /** puts the name into the player field */
+  pickPlayer(name: string): void;
 }
 
 export function createPossibleSection(
@@ -33,6 +35,7 @@ export function createPossibleSection(
   });
   const rows = lastResult<PossibleRows>();
   return {
+    pickPlayer: draw.pickPlayer,
     render: ({ lookups, visible, now, revision }, candidates) =>
       draw((choices) => {
         const input = { candidates, visible, now, ...choices, ...lookups };

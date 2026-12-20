@@ -52,6 +52,8 @@ export interface PlayerVm {
   name: string;
   /** the player's page at the site chosen in the setting "Abfrage" */
   url: string;
+  /** opens the player in the player cockpit; missing while the cockpit is off */
+  open?: () => void;
   guild?: { name: string; url: string };
   /** drawn as icons; missing for a player the store does not know */
   relations?: Relations;
@@ -111,6 +113,8 @@ export interface NotesInput {
   players: Player[];
   /** the session player, never offered in the picker */
   me?: PlayerId;
+  /** what opens a player in the player cockpit from the name; missing, or undefined, while the cockpit is off */
+  openPlayer?: (id: PlayerId, name: string) => (() => void) | undefined;
   now: number;
 }
 
@@ -223,6 +227,7 @@ export function notesViewModel(input: NotesInput): NotesVm {
     }
     const known = player(playerId);
     const name = known?.name || page?.title || String(playerId);
+    const open = input.openPlayer?.(playerId, name);
     return {
       id,
       title: name,
@@ -233,6 +238,7 @@ export function notesViewModel(input: NotesInput): NotesVm {
         id: playerId,
         name,
         url: sourcePlayerUrl(input.source ?? 'none', input.world, playerId),
+        ...(open && { open }),
         ...(known?.guild && {
           guild: { name: known.guild.name, url: sourceGuildUrl(input.source ?? 'none', input.world, known.guild.id) },
         }),

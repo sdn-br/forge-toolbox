@@ -124,6 +124,9 @@ export const icons = {
   /** the castle small, beside it in the accent the FP coin of the game: rim and stamp */
   investments: menuIcon(svg`${castle(0.78, 0, 5.2)}
     <g class="acc"><circle cx="18" cy="6.5" r="4.6"/><circle cx="18" cy="6.5" r="2" stroke-width="1.4"/></g>`),
+  /** head and shoulders, the head in the accent: one player with all that is known about them (provisional, from the
+   * preview of the player cockpit, 2026-12-06) */
+  players: menuIcon(svg`<circle class="acc" cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>`),
 };
 
 const FORWARD = 'M20 12a8 8 0 1 1-2.3-5.6';
@@ -252,6 +255,10 @@ export const headerIcons = {
   adopt: headerIcon(svg`<path d="${FORWARD}"/><path d="M20 4v4.5h-4.5"/>`),
   /** the same arrow with an accent check inside: the standard applies */
   adopted: headerIcon(svg`<path d="${FORWARD}"/><path class="acc" d="M8.6 12.2l2.4 2.4 4.4-4.6"/>`),
+  /** an arrow leaving a frame at the top right: opens the player's page at foestats or ScoreDB in a new tab */
+  externalLink: headerIcon(
+    svg`<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>`,
+  ),
   /** head and shoulders: a player */
   person: headerIcon(svg`<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c0-4.2 3.3-6.8 7.5-6.8s7.5 2.6 7.5 6.8"/>`),
   /** the motifs of the game's social bar: a gabled house with a smaller one behind, a neighbour */

@@ -5,6 +5,7 @@ import type { PlayerId } from '../../../shared/ids';
 import type { Relations } from '../../../shared/model';
 import type { FeatureContext } from '../../core/feature';
 import type { OwnerLookups } from '../../ui/owner-line';
+import { playerOpener } from './cockpit';
 import { linkSite } from './settings';
 
 export interface PlayerLookups extends OwnerLookups {
@@ -31,6 +32,8 @@ export const playerLookups = (ctx: FeatureContext): PvpPlayerLookups => ({
   playerName: (id) => ctx.players.get(id)?.name,
   // names link to the site chosen in the setting "Abfrage", foestats when none is asked
   playerUrl: (id) => sourcePlayerUrl(linkSite(ctx.settings), ctx.world, id),
+  // while the cockpit is on, a name opens the player there and the icon beside it the page above
+  playerOpen: playerOpener(ctx),
   playerGuild: (id) => {
     const guild = ctx.players.get(id)?.guild;
     return guild && { name: guild.name, url: sourceGuildUrl(linkSite(ctx.settings), ctx.world, guild.id) };

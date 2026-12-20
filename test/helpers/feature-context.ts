@@ -150,7 +150,11 @@ export function featureContext(options: TestStoresOptions & { storage?: Record<s
     bus,
     settings,
     settingsControls: new SettingsControls(),
-    menu: { add: (item: MenuItem) => menuItems.set(item.id, item), setIconSize: () => {} } as unknown as Menu,
+    menu: {
+      add: (item: MenuItem) => menuItems.set(item.id, item),
+      setIconSize: () => {},
+      update: () => {},
+    } as unknown as Menu,
     ...stores,
     recorder: new Recorder(() => false),
     markers,
@@ -185,5 +189,7 @@ export function featureContext(options: TestStoresOptions & { storage?: Record<s
     },
     /** clicks the menu entry of a feature */
     menu: (id: string) => menuItems.get(id)?.action(),
+    /** whether the menu leaves out the entry of a feature */
+    menuHidden: (id: string) => menuItems.get(id)?.hidden?.() === true,
   };
 }

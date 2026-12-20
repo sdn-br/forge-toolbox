@@ -1,18 +1,16 @@
-import { type Battle, isFought, type Player } from '../../../shared/model';
-import { formatWhen, t } from '../../core/texts';
+import type { Player } from '../../../shared/model';
 import type { ArmyValues, CityAssessment, Plunderable } from '../../domain/assess-city';
-import { measuredArmy } from '../../domain/measured-army';
 import { sortByPlunderPriority } from '../../domain/plunder-priority';
 import type { AssetStore } from '../../stores/assets';
 import type { CatalogStore } from '../../stores/catalog';
 import type { VisitedCity } from '../../stores/cities';
 import type { BattleDetailsVm } from '../../ui/battle-details';
 import type { OwnerVm } from '../../ui/owner-line';
-import { battleDetails, catalogUnits } from '../shared/battle-details';
-import { assetImage, buildingImage } from '../shared/building-image';
+import { assetImage } from '../shared/building-image';
+import { fightViewModel } from '../shared/fight';
 import type { PvpPlayerLookups } from '../shared/player-lookups';
-import { type PlunderVm, plunderVm } from '../shared/plunder';
-import { formatIncoming, formatIncomingTotals, formatPlunderTotals, resourceLabel } from '../shared/pvp-format';
+import type { PlunderVm } from '../shared/plunder';
+import { resourceLabel } from '../shared/pvp-format';
 import { type AttackStatus, attackStatus } from './attack-status';
 import type { VisitedRecord } from './visited-record';
 
@@ -64,25 +62,6 @@ export interface SabotageVm {
   incomplete: boolean;
 }
 
-function lastBattleVm(
-  b: Battle,
-  showArmy: boolean,
-  now: number,
-  catalog: CatalogStore,
-  assets: Pick<AssetStore, 'url'> | undefined,
-): NonNullable<SabotageVm['lastBattle']> {
-  const result = t(`pvp.${b.result}`);
-  if (!isFought(b)) return { when: t('pvp.atLatest', { when: formatWhen(b.at, now) }), result };
-  return {
-    when: formatWhen(b.at, now),
-    result,
-    details: battleDetails(b, {
-      ...(showArmy && { measured: measuredArmy(b) }),
-      unit: catalogUnits(catalog, assets),
-    }),
-  };
-}
-
 export interface SabotageInput {
   city: VisitedCity;
   player: Player | undefined;
@@ -105,11 +84,16 @@ export function sabotageViewModel({
   assets,
   showArmy,
   now,
-  record: { lastBattle, lastFought, plunders, incoming, shield },
+  record,
 }: SabotageInput): SabotageVm {
   const friend = city.visit.friend || player?.relations.friend === true;
   const guildMember = city.visit.guildMember || player?.relations.guildMember === true;
-  const attack = attackStatus({ neighbor: city.visit.neighbor, friend, guildMember }, player?.attack, shield, now);
+  const attack = attackStatus(
+    { neighbor: city.visit.neighbor, friend, guildMember },
+    player?.attack,
+    record.shield,
+    now,
+  );
   const item = ({ plunderable: p, important }: { plunderable: Plunderable; important: boolean }): PlunderItem => {
     const url = assetImage(assets, p.assetId);
     return {
@@ -123,15 +107,17 @@ export function sabotageViewModel({
       }),
     };
   };
-  // an inferred battle measured nothing, so the values come from the last fought one
-  const measured = showArmy && lastFought ? measuredArmy(lastFought) : undefined;
+  const fight = fightViewModel({ record, assessment, catalog, assets, showArmy, now });
   const guild = lookups.playerGuild(city.owner);
   const plunderWorthy = lookups.plunderWorthy(city.owner);
   const noAttack = lookups.noAttack(city.owner);
+  const owner = lookups.playerName(city.owner) ?? '';
+  const ownerOpen = lookups.playerOpen?.(city.owner, owner);
   return {
     player: {
-      owner: lookups.playerName(city.owner) ?? '',
+      owner,
       ownerUrl: lookups.playerUrl(city.owner),
+      ...(ownerOpen && { ownerOpen }),
       ...(guild && { ownerGuild: guild }),
       era: catalog.eraName(city.era),
       ...(plunderWorthy !== undefined && { plunderWorthy }),
@@ -140,28 +126,11 @@ export function sabotageViewModel({
     },
     attack,
     lootable: attack.kind === 'plunderable' || attack.kind === 'attackable',
-    army: showArmy ? assessment.army : undefined,
-    measured:
-      measured && lastFought ? { defender: measured.defender, when: formatWhen(lastFought.at, now) } : undefined,
-    lastBattle: lastBattle && lastBattleVm(lastBattle, showArmy, now, catalog, assets),
-    plundered: plunders && {
-      last:
-        plunders.last &&
-        plunderVm(plunders.last, {
-          building: (id) => catalog.buildingName(id),
-          resourceName: resourceName(catalog),
-          goodEra: (id) => catalog.goodEraName(id),
-          assetUrl: (path) => assets?.url(path),
-          buildingImage: (id) => buildingImage(catalog, assets, id),
-          now,
-        }),
-      totals: formatPlunderTotals(plunders.totals),
-    },
-    attackedMe: incoming?.last && {
-      when: formatWhen(incoming.last.at, now),
-      what: formatIncoming(incoming.last, (id) => catalog.buildingName(id)),
-      totals: formatIncomingTotals(incoming.totals),
-    },
+    army: fight.army,
+    measured: fight.measured,
+    lastBattle: fight.lastBattle,
+    plundered: fight.plundered,
+    attackedMe: fight.attackedMe,
     plunderRepel: assessment.plunderRepel,
     plunderable: sortByPlunderPriority(assessment.plunderable).map(item),
     incomplete: assessment.missingDefs.length > 0,

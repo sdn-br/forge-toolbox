@@ -1,39 +1,15 @@
 import { html, type TemplateResult } from 'lit-html';
 import { keyed } from 'lit-html/directives/keyed.js';
 import { ref } from 'lit-html/directives/ref.js';
-import { formatNumber, formatPercent, t } from '../../core/texts';
-import type { ArmyValues } from '../../domain/assess-city';
-import { battleDetailsView } from '../../ui/battle-details';
+import { formatNumber, t } from '../../core/texts';
+import { fightView } from '../../ui/fight';
 import { headerIcons, icons } from '../../ui/icons';
-import { externalLink, guildTag } from '../../ui/links';
-import { plunderCard } from '../../ui/plunder';
+import { guildTag } from '../../ui/links';
+import { playerLink } from '../../ui/player-link';
 import { pvpMarks } from '../../ui/pvp-marks';
 import { tabBar } from '../../ui/tabs';
 import { rowsIn, rowWindow, windowedRows } from '../../ui/windowed-rows';
 import type { PlunderItem, SabotageVm } from './view-model';
-
-const armyCells = (army: ArmyValues | undefined) =>
-  army
-    ? html`<td class="num">${formatPercent(army.attack)}</td><td class="num">${formatPercent(army.defense)}</td>`
-    : html`<td></td><td></td>`;
-
-function armyTable(army: NonNullable<SabotageVm['army']>, repel: number, measured: SabotageVm['measured']) {
-  const heads = html`<th class="num">${t('sabotage.attack')}</th><th class="num">${t('sabotage.defense')}</th>`;
-  return html`
-  <table>
-    ${
-      measured
-        ? html`<tr><th></th><th class="num" colspan="2">${t('sabotage.calculated')}</th>
-            <th class="num" colspan="2">${t('sabotage.measured', { when: measured.when })}</th></tr>`
-        : ''
-    }
-    <tr><th></th>${heads}${measured ? heads : ''}</tr>
-    <tr><td>${t('sabotage.attacker')}</td>${armyCells(army.attacker)}${measured ? armyCells(undefined) : ''}</tr>
-    <tr><td>${t('sabotage.defender')}</td>${armyCells(army.defender)}${measured ? armyCells(measured.defender) : ''}</tr>
-    <tr><td>${t('sabotage.plunderRepel')}</td><td class="num" colspan="2">${formatPercent(repel)}</td></tr>
-  </table>
-  ${measured ? html`<p class="muted">${t('sabotage.measuredHint')}</p>` : ''}`;
-}
 
 /** Points at plunderable buildings in the game. */
 export interface PlunderMarks {
@@ -97,12 +73,6 @@ const plunderTable = (items: PlunderItem[], inView: PlunderItem[], marks?: Plund
   })}</table>`;
 };
 
-function lastBattlePart({ when, result, details }: NonNullable<SabotageVm['lastBattle']>) {
-  const line = t('sabotage.lastBattle', { when, result });
-  if (!details) return html`<p>${line}</p>`;
-  return html`<details><summary>${line}</summary>${battleDetailsView(details)}</details>`;
-}
-
 /** the two tabs of the box, Plündern first */
 export const TABS = ['plunder', 'fight'] as const;
 export type SabotageTab = (typeof TABS)[number];
@@ -164,21 +134,8 @@ const plunderTab = (vm: SabotageVm, ui: SabotageUi, marks?: PlunderMarks) => htm
   }</div>
   ${vm.incomplete ? html`<p class="warn">${t('sabotage.incomplete')}</p>` : ''}`;
 
-const fightTab = (vm: SabotageVm) => {
-  const last = vm.plundered?.last;
-  if (!vm.attackedMe && !vm.army && !vm.lastBattle && !last)
-    return html`<p class="muted">${t('sabotage.nothingToShow')}</p>`;
-  return html`
-    ${
-      vm.attackedMe
-        ? html`<p>${t('sabotage.attackedMe', { when: vm.attackedMe.when, result: vm.attackedMe.what })}
-          <br />${vm.attackedMe.totals}</p>`
-        : ''
-    }
-    ${vm.army ? armyTable(vm.army, vm.plunderRepel, vm.measured) : ''}
-    ${vm.lastBattle ? lastBattlePart(vm.lastBattle) : ''}
-    ${last ? plunderCard(last, t('sabotage.lastPlunder', { when: last.when })) : ''}`;
-};
+/** the shared Kampf block (ui/fight.ts) with this visit's values */
+const fightTab = (vm: SabotageVm) => fightView({ ...vm, lastPlunder: vm.plundered?.last });
 
 /**
  * `note` is the note card of the visited player, shown below the head while `ui.noteOpen`; `marks` points at
@@ -196,7 +153,7 @@ export function sabotageView(
   if (!vm) return html`<p class="muted">${t('sabotage.noVisit')}</p>`;
   return html`
     <div class="visit-top">
-      <p class="visit-name"><span><b>${externalLink(vm.player.owner, vm.player.ownerUrl)}</b>${
+      <p class="visit-name"><span><b>${playerLink(vm.player.owner, vm.player.ownerUrl, vm.player.ownerOpen)}</b>${
         vm.player.ownerGuild ? html` ${guildTag(vm.player.ownerGuild)}` : ''
       }${
         vm.player.friendInvited
