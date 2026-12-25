@@ -5,7 +5,26 @@ export type ResourceId = string;
 export interface Product {
   resources: Record<ResourceId, number>;
   guildGoods?: Record<ResourceId, number>;
-  units?: { type: string; amount: number };
+  /** units and items */
+  rewards?: Yield[];
+}
+
+/** the id of a yield of units that does not tell which */
+export const ANY_UNIT = '*';
+
+/** One thing a building produces. */
+export interface Yield {
+  /** `guild` goes to the guild treasury */
+  kind: 'resource' | 'guild' | 'unit' | 'item';
+  /** resource or unit type id; may stand for several goods, like `random_good_of_age` */
+  id: string;
+  /** missing when the source does not tell, always so in definitions */
+  amount?: number;
+  /** items only: the name in the game's language, for a fragment that of the whole item */
+  name?: string;
+  fragment?: true;
+  /** comes only by chance */
+  chance?: true;
 }
 
 /** `product` is missing when the game does not tell, e.g. generic buildings in a visited city. */

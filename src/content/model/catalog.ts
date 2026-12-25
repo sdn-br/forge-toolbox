@@ -1,5 +1,5 @@
 import type { BuildingDefId, EraId } from '../../shared/ids';
-import type { Product } from './city';
+import type { Yield } from './city';
 
 export interface Boost {
   type: string;
@@ -47,7 +47,8 @@ export interface BuildingDef {
   street?: number;
   flags: { motivatable: boolean; polishable: boolean; plunderable: boolean };
   boostsByEra: BoostsByEra;
-  productByEra: Record<string, Product>;
+  /** what the building can produce, over all its options and also what needs motivation; without amounts */
+  yieldsByEra: Record<string, Yield[]>;
   /** set membership: bonus level n needs n different adjacent buildings of the same set */
   set?: { id: string; bonuses: LevelBonus[] };
   /** chain membership: `links` are where the next link has to sit, `bonuses` what this link adds once connected */

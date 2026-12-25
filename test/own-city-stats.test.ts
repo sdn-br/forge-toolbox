@@ -15,7 +15,7 @@ const def = (id: string, width: number, length: number, street = 0): BuildingDef
   street,
   flags: { motivatable: false, polishable: false, plunderable: false },
   boostsByEra: {},
-  productByEra: {},
+  yieldsByEra: {},
 });
 const defs = new Map([def('House', 2, 2, 1), def('Street', 1, 1)].map((d) => [d.id, d]));
 const lookup = (id: BuildingDefId) => defs.get(id);

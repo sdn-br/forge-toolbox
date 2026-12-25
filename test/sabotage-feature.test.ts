@@ -121,7 +121,7 @@ const houseDef = (id: string, name: string): BuildingDef => ({
   size: { width: 2, length: 2 },
   flags: { motivatable: false, polishable: false, plunderable: true },
   boostsByEra: {},
-  productByEra: {},
+  yieldsByEra: {},
 });
 
 const house = (id: number, owner: number, def: string, x: number, resources?: Record<string, number>): Building => ({

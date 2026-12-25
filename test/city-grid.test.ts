@@ -25,7 +25,7 @@ const def = (id: string, width: number, length: number): BuildingDef => ({
   size: { width, length },
   flags: { motivatable: false, polishable: false, plunderable: false },
   boostsByEra: {},
-  productByEra: {},
+  yieldsByEra: {},
 });
 
 let nextId = 1;

@@ -19,7 +19,7 @@ const def = (id: string, name: string, width: number, length: number): BuildingD
   size: { width, length },
   flags: { motivatable: false, polishable: false, plunderable: false },
   boostsByEra: {},
-  productByEra: {},
+  yieldsByEra: {},
 });
 const defs = new Map(
   [def('House', 'Strohdachhaus', 2, 2), def('Farm', 'Bauernhof', 2, 1), def('Street', 'Straße', 1, 1)].map((d) => [
