@@ -216,7 +216,7 @@ describe('building search feature', () => {
       type(box, 'medaillen');
       // the lighthouse gives them only by chance, from its chest
       expect(products(box)).toEqual(['Medaillen | 11 Gebäude · 966 · 1 mit Chance']);
-      expect([...box.root.querySelectorAll('.suggestions .head')].map((h) => h.textContent)).toEqual(['Produkte']);
+      expect([...box.root.querySelectorAll('.suggestions .head')].map((h) => h.textContent)).toEqual(['Produktionen']);
     });
 
     it('selects all buildings of a picked product as one label, by keyboard, in both boxes', () => {
