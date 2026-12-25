@@ -1,8 +1,8 @@
 # Gebäudesuche
 
-Stand 2026-10-25. Altes Modul `citysearch` der alten Toolbox, hier nur als Idee übernommen. Die Pfeile im Spiel sind die [Markierungspfeile](stadtplan.md) des Stadtplans.
+Stand 2026-12-25. Altes Modul `citysearch` der alten Toolbox, hier nur als Idee übernommen. Die Pfeile im Spiel sind die [Markierungspfeile](stadtplan.md) des Stadtplans.
 
-**Zweck:** Gebäude der eigenen Stadt nach Namen finden und auswählen, ohne den Stadtplan zu öffnen. Die ausgewählten Gebäude bekommen goldene Pfeile direkt im Spielbild.
+**Zweck:** Gebäude der eigenen Stadt nach Namen oder Produkt finden und auswählen, ohne den Stadtplan zu öffnen. Die ausgewählten Gebäude bekommen goldene Pfeile direkt im Spielbild.
 
 ## Eine Auswahl der eigenen Stadt
 
@@ -20,4 +20,15 @@ Gebäudesuche, Suche im Stadtplan und Klicks im [Stadtplan](stadtplan.md) sind A
 - **Bedienung:** Pfeiltasten bewegen den hervorgehobenen Vorschlag, Enter wählt ihn, Escape schließt die Liste, ein Klick wählt einen Vorschlag. Tasten im Feld erreichen das Spiel nicht. Öffnet die Box über das Menü, steht der Cursor im Feld, bei jedem Öffnen (Nutzer, 2026-11-16, `NameSearch.focus()`).
 - **Wählen fügt hinzu** (Nutzer, 2026-10-25): Ein gewählter Vorschlag nimmt alle Gebäude dieses Namens in die Auswahl auf. Waren schon einige davon ausgewählt, sind es jetzt alle. Danach ist das Feld leer. Wählen nimmt nie etwas aus der Auswahl.
 - **Liste der Auswahl** unter dem Feld, als umrahmte Labels nebeneinander wie Labels in GitLab, die umbrechen, „Alle entfernen“ am Ende der Reihe (Nutzer, 2026-10-26: Zahl und ✕ stehen so direkt beim Namen, statt am anderen Rand der Box): ein Label je Gebäudename, nach Name sortiert, mit „ausgewählt/in der Stadt“, etwa „Domizil 3/12“ oder „Aachener Dom 1/1“. Das ✕ eines Eintrags nimmt alle ausgewählten Gebäude dieses Namens heraus. Darunter steht, solange etwas ausgewählt ist, ein Knopf mit Mülleimer, der alles entfernt (Tooltip „Alle entfernen“). Ist nichts ausgewählt, steht dort ein kurzer gedämpfter Hinweis.
+- **Gewähltes Produkt:** steht als ein Label mit Spielbild und Zahl der Gebäude vor den Namen („Medaillen 13“), nicht als Liste der Gebäudenamen (Nutzer, 2026-12-25, Variante B aus einer Vorschau).
 - **Gemeinsame Komponenten:** Feld und Vorschlagsliste (`src/content/ui/name-search.ts`) sowie die Liste der Auswahl (`src/content/ui/selection-list.ts`) sind Komponenten des UI-Kits und im Stadtplan dieselben. Beide Boxen zeigen also stets dieselbe Liste.
+
+## Suche nach Produkt
+
+Das Suchfeld findet auch Produkte (Nutzer, 2026-12-25), in der Gebäudesuche und im Stadtplan gleich. Passende Produkte stehen mit Spielbild über den Gebäudenamen, höchstens 10, unter eigenen Überschriften „Produkte“ und „Gebäude“. Die Zeile darunter sagt „46 Gebäude · 237 · 1 nicht aktiv · 3 mit Chance“.
+
+- **Was zählt:** alles, was ein Gebäude produzieren kann. Die Summe zählt nur, was gerade läuft oder fertig ist. „Nicht aktiv“ heißt, das Gebäude kann das Produkt sicher herstellen, tut es aber gerade nicht, etwa im Leerlauf, mit einer anderen Option oder ohne Motivierung. „Mit Chance“ sind Zufallsprodukte. Jedes Gebäude zählt je Produkt einmal, mit dem Sichersten.
+- **Schalter „Nur laufende und fertige“** unter dem Feld, Standard aus, gemerkt und für beide Boxen derselbe. Er wirkt nur auf Produkte, Gebäudenamen bleiben immer alle.
+- **Gruppen:** Güter (alle), je Zeitalter und jedes einzeln. Gildengüter alle und je Zeitalter, Gildenmacht für sich. Einheiten alle, je Zeitalter und jede einzeln. Gegenstände alle und jeder einzeln, Fragmente als „Fragmente: Name des ganzen Gegenstands“.
+- **Auswahl:** Ein Klick wählt alle Gebäude des Produkts, auch die nicht aktiven und die mit Chance. Es ist eine Momentaufnahme. Ein Gebäude in zwei gewählten Produkten bleibt ausgewählt, bis beide entfernt sind. Umschalt+Klick im Stadtplan nimmt ein Gebäude aus allen heraus.
+- **Code:** Gruppen und Zählung in `src/content/features/shared/building-products.ts`, Feld und Schalter in `shared/building-search.ts`. Woher die Produkte kommen, steht im [Datenmodell](../datenmodell/catalog.md).

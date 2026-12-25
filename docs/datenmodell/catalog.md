@@ -26,6 +26,13 @@ Dazu kommen Zeitalter (Reihenfolge, Namen), Güter (Name und Zeitalter aus `good
 
 **Straßenbedarf (`BuildingDef.street`):** Stufe der Straße, die ein Gebäude braucht, 0 für keine. Klassische Definitionen: `requirements.street_connection_level`, generische: Komponente `streetConnectionRequirement.requiredLevel` in irgendeinem Zeitalter. Fehlt `requirements` bei einer klassischen Definition ganz, bleibt der Wert unbekannt. Beide Felder kommen in echten Definitionen vor (geprüft 2026-10-21 an einer Aufnahme), die Fixtures sind gekürzt und enthalten sie nicht.
 
+**Was ein Gebäude produzieren kann (`BuildingDef.yieldsByEra`, 2026-12-25):** je Zeitalter eine Liste ohne Mengen, denn die hängen von der gewählten Option ab. Übersetzt in `src/content/game/yields.ts`, Formate geprüft an den Aufnahmen vom 2026-10-28 bis 2026-12-22.
+- Generische Gebäude: alle Optionen aus `components.<Zeitalter>.production`, auch mit `onlyWhenMotivated`. Produktarten `resources`, `guildResources`, `unit`, `random` (je Eintrag mit Chance) und `genericReward`. Letztere nennt nur eine Kennung, die Belohnung steht in `lookup.rewards` desselben Zeitalters oder unter `AllAge`.
+- Klassische Gebäude: `available_products`, je Zeitalter `entity_levels` (`produced_money`, `production_values`, `unit_id`) und die Fähigkeiten mit `additionalResources` sowie `RandomChestRewardAbility`.
+- Belohnungen: Ressourcen und Einheiten werden als solche gelesen, ein Set mit allen Teilen, eine Truhe mit Chance je Inhalt, der Rest sind Gegenstände. Ein Fragment trägt den Namen des ganzen Gegenstands.
+- Sammelkennungen für Güter: `all_goods_of_age`, `random_good_of_previous_age` und ähnliche, dazu `all_OceanicFuture` mit festem Zeitalter. Welches Zeitalter gilt, sagt die Stufe des Gebäudes (`level`), auch bei generischen Gebäuden: In der Aufnahme vom 2026-12-03 stellen Gebäude der Arktischen Zukunft in einer Stadt der Virtuellen Zukunft arktische Güter her. LGs zählen mit dem Zeitalter der Stadt.
+- Namen aller Ressourcen kommen aus `ResourceService.getResourceDefinitions`, `goodsList` fehlen einige (Orichalcum).
+
 **Gebäudenamen vom CDN:** Das Spiel lädt die Datei `building_entity_<id>` einer Definition erst, wenn es sie braucht. Gebäude aus älteren Plünderungen oder Angriffen zeigten deshalb die rohe Kennung (etwa `R_MultiAge_HeroBonus22pass`). Beim Start lädt das Spiel `building_entity_lookup`, ein Array `{ identifier: 'building_entity_<id>', url, __class__: 'StaticData' }` mit der Adresse jeder Datei, die Prüfsumme steckt in der Adresse (geprüft 2026-11-01).
 
 Der Service Worker hält einen Cache dieser Dateien, die Tabelle `buildingDefFiles`, je Kennung mit ihrer Adresse.

@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { render } from 'lit-html';
 import { describe, expect, it, vi } from 'vitest';
+import type { SelectedProduct } from '../src/content/core/selection';
 import type { Footprint } from '../src/content/domain/city-grid';
 import { groupSelection, type SelectionEntry, selectionList } from '../src/content/ui/selection-list';
 
-function mount(entries: SelectionEntry[]) {
+function mount(entries: SelectionEntry[], products: { product: SelectedProduct; count: number }[] = []) {
   // per entry `total` buildings of that name on the grid, the first `selected` of them selected
   const buildings: Footprint[] = [];
   const ids = new Set<number>();
@@ -14,7 +15,14 @@ function mount(entries: SelectionEntry[]) {
       buildings.push({ building: { id }, def: { name } } as Footprint);
       if (i < selected) ids.add(id);
     }
-  const selection = { buildings: () => buildings, ids: () => ids, removeName: vi.fn(), clear: vi.fn() };
+  const selection = {
+    buildings: () => buildings,
+    singleIds: () => ids,
+    products: () => products,
+    removeName: vi.fn(),
+    removeProduct: vi.fn(),
+    clear: vi.fn(),
+  };
   const root = document.createElement('div');
   render(selectionList(selection), root);
   const rows = () =>
@@ -52,6 +60,17 @@ describe('selection list', () => {
     expect(s.selection.removeName).toHaveBeenCalledWith('Domizil');
     s.button('Alle entfernen').click();
     expect(s.selection.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a picked product as one label before the names, its ✕ removes the product', () => {
+    const s = mount(
+      [{ name: 'Domizil', selected: 1, total: 2 }],
+      [{ product: { name: 'Medaillen', icon: 'https://cdn/medals.png' }, count: 13 }],
+    );
+    expect(s.rows()).toEqual(['Medaillen 13', 'Domizil 1/2']);
+    expect(s.root.querySelector('img')?.getAttribute('src')).toBe('https://cdn/medals.png');
+    s.button('Medaillen entfernen').click();
+    expect(s.selection.removeProduct).toHaveBeenCalledWith('Medaillen');
   });
 
   it('says so when nothing is selected, without buttons', () => {

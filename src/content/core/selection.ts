@@ -11,7 +11,19 @@ import { type Markers, spotOf } from './markers';
 /** the marking the selection sets in `Markers` */
 export const SELECTION = 'selection';
 
+/** a product picked in the search, shown as one label */
+export interface SelectedProduct {
+  name: string;
+  /** URL of the game's image */
+  icon?: string;
+}
+
 export class OwnSelection {
+  /** selected one by one or by name */
+  private single = new Set<number>();
+  /** the picked products by name with the buildings that had them at the pick; a building may be in several */
+  private byProduct = new Map<string, { product: SelectedProduct; ids: Set<number> }>();
+  /** `single` and the buildings of all picked products */
   private selected = new Set<number>();
   /** the spots the arrows were set on last, at most MAX_MARKERS of the selection; setting the same again is skipped */
   private spots: ReturnType<typeof spotOf>[] = [];
@@ -43,20 +55,45 @@ export class OwnSelection {
     return this.selected;
   }
 
-  /** adds all buildings of this name; picking never removes */
-  addName(name: string): void {
-    this.editName(name, (id) => this.selected.add(id));
+  /** the buildings selected one by one or by name, without those only a product selects */
+  singleIds(): ReadonlySet<number> {
+    return this.single;
   }
 
+  /** the picked products, each with the number of its buildings */
+  products(): { product: SelectedProduct; count: number }[] {
+    return [...this.byProduct.values()].map(({ product, ids }) => ({ product, count: ids.size }));
+  }
+
+  /** adds the buildings of a product; picking it again adds those that make it since */
+  addProduct(product: SelectedProduct, ids: Iterable<number>): void {
+    const all = new Set([...(this.byProduct.get(product.name)?.ids ?? []), ...ids]);
+    if (all.size === 0) return;
+    this.byProduct.set(product.name, { product, ids: all });
+    this.changed(this.buildings());
+  }
+
+  /** its buildings stay selected where a name or another product selects them too */
+  removeProduct(name: string): void {
+    if (this.byProduct.delete(name)) this.changed(this.buildings());
+  }
+
+  /** adds all buildings of this name; picking never removes */
+  addName(name: string): void {
+    this.editName(name, (id) => this.single.add(id));
+  }
+
+  /** a building of this name stays selected where a product selects it too */
   removeName(name: string): void {
-    this.editName(name, (id) => this.selected.delete(id));
+    this.editName(name, (id) => this.single.delete(id));
   }
 
   /** adds the building, or removes it when it is selected */
   toggle(id: number): void {
     const grid = this.buildings();
     if (!onGrid(grid, id)) return;
-    if (!this.selected.delete(id)) this.selected.add(id);
+    if (this.selected.has(id)) this.drop([id]);
+    else this.single.add(id);
     this.changed(grid);
   }
 
@@ -65,27 +102,48 @@ export class OwnSelection {
     const grid = this.buildings();
     if (!onGrid(grid, id)) return;
     const alone = this.selected.size === 1 && this.selected.has(id);
-    this.selected.clear();
-    if (!alone) this.selected.add(id);
+    this.empty();
+    if (!alone) this.single.add(id);
     // never a no-op: from empty the building is added, from anything else the set loses or swaps a member
     this.changed(grid);
   }
 
   clear(): void {
     if (this.selected.size === 0) return;
-    this.selected.clear();
+    this.empty();
     this.changed(this.buildings());
   }
 
   private editName(name: string, edit: (id: number) => unknown) {
     const grid = this.buildings();
-    const before = this.selected.size;
+    const before = this.single.size;
     for (const f of grid) if (nameOf(f) === name) edit(f.building.id);
     // an edit only adds or only removes, so the size tells whether the selection changed
-    if (this.selected.size !== before) this.changed(grid);
+    if (this.single.size !== before) this.changed(grid);
+  }
+
+  /** takes the buildings out of every way they are selected; a product without buildings goes */
+  private drop(ids: Iterable<number>) {
+    for (const id of ids) {
+      this.single.delete(id);
+      for (const [name, p] of this.byProduct) if (p.ids.delete(id) && p.ids.size === 0) this.byProduct.delete(name);
+    }
+    this.unite();
+  }
+
+  private empty() {
+    this.single.clear();
+    this.byProduct.clear();
+    this.unite();
+  }
+
+  private unite() {
+    this.selected = new Set(this.single);
+    for (const p of this.byProduct.values()) for (const id of p.ids) this.selected.add(id);
   }
 
   private changed(grid: Footprint[]) {
+    this.unite();
     this.sync(grid);
     this.bus.emit('selection.changed', {});
   }
@@ -97,7 +155,7 @@ export class OwnSelection {
     const grid = this.buildings();
     const present = new Set(grid.map((f) => f.building.id));
     const gone = [...this.selected].filter((id) => !present.has(id));
-    for (const id of gone) this.selected.delete(id);
+    if (gone.length) this.drop(gone);
     this.sync(grid);
     if (gone.length) this.bus.emit('selection.changed', {});
   }
@@ -121,8 +179,8 @@ export class OwnSelection {
     const removed = this.spots.map((s) => s.id).filter((id) => !standing.has(id));
     if (removed.length === 0) return;
     // no arrow left: the ✕ in the game took them all, also the selected buildings beyond the arrows
-    if (standing.size === 0) this.selected.clear();
-    else for (const id of removed) this.selected.delete(id);
+    if (standing.size === 0) this.empty();
+    else this.drop(removed);
     this.sync(this.buildings());
     this.bus.emit('selection.changed', {});
   }

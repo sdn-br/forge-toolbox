@@ -293,6 +293,13 @@ export function registerCity(ingestion: Ingestion, deps: GameHandlerDeps): void 
     cities.setOwn(toCity(world, s.playerId, s.era, d.city_map, now()));
   });
 
+  // every resource by name, also those `goodsList` lacks, such as Orichalcum (recording 2026-12-03)
+  ingestion.on('ResourceService', 'getResourceDefinitions', ({ data }) => {
+    const names: Record<string, string> = {};
+    for (const r of list<{ id?: string; name?: string }>(data)) if (r.id && r.name) names[r.id] = r.name;
+    catalog.setResourceNames(names);
+  });
+
   // Back in the own city. The game reloads the own city (`CityMapService.getEntities` with `main`) after a battle and
   // asks for the announcements when it returns from the battle, the battleground or the guild screens (recordings of
   // 2026-10-19 to 2026-10-20). After a battle from a visited city the same response also brings the visit again, then
