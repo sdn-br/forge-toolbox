@@ -177,4 +177,50 @@ describe('own city selection', () => {
     s.cities.showOwn();
     expect(s.marker.shown).toEqual([1]);
   });
+
+  it('keeps a picked product as one entry, apart from the names', () => {
+    const s = setup();
+    s.selection.addName('Aachener Dom');
+    s.selection.addProduct({ name: 'Medaillen' }, [1, 4]);
+    expect(s.ids()).toEqual([1, 4]);
+    expect(s.marker.shown.sort()).toEqual([1, 4]);
+    expect(s.selection.products()).toEqual([{ product: { name: 'Medaillen' }, count: 2 }]);
+    expect(selectionEntries(s.selection)).toEqual([{ name: 'Aachener Dom', selected: 1, total: 1 }]);
+    // the dome stays, its name selects it too
+    s.selection.removeProduct('Medaillen');
+    expect(s.ids()).toEqual([4]);
+  });
+
+  it('keeps a building until the last product with it is removed', () => {
+    const s = setup();
+    s.selection.addProduct({ name: 'Medaillen' }, [1, 2]);
+    s.selection.addProduct({ name: 'Münzen' }, [2, 3]);
+    s.selection.removeProduct('Medaillen');
+    expect(s.ids()).toEqual([2, 3]);
+    s.selection.removeProduct('Münzen');
+    expect(s.ids()).toEqual([]);
+  });
+
+  it('takes a building out of all products on toggle, a removed arrow and when it leaves the city', () => {
+    const s = setup();
+    s.selection.addProduct({ name: 'Medaillen' }, [1, 2, 4]);
+    s.selection.addProduct({ name: 'Münzen' }, [1]);
+    s.selection.toggle(1);
+    expect(s.selection.products()).toEqual([{ product: { name: 'Medaillen' }, count: 2 }]);
+    s.marker.dismiss([2]);
+    expect(s.ids()).toEqual([4]);
+    s.cities.setOwn(city(town.filter((b) => b.id !== 4)));
+    expect(s.selection.products()).toEqual([]);
+  });
+
+  it('drops the products when only one building is selected or all are removed', () => {
+    const s = setup();
+    s.selection.addProduct({ name: 'Medaillen' }, [1, 2]);
+    s.selection.selectOnly(1);
+    expect(s.selection.products()).toEqual([]);
+    expect(s.ids()).toEqual([1]);
+    s.selection.addProduct({ name: 'Medaillen' }, [2]);
+    s.selection.clear();
+    expect(s.ids()).toEqual([]);
+  });
 });

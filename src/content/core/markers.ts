@@ -40,7 +40,7 @@ export class Markers {
 
   constructor(
     private bus: ToolboxBus,
-    private cities: { shown(): CityKey },
+    private cities: { shown(): CityKey | undefined },
     private link: MarkerLink,
   ) {
     link.onRemoved((seq, ids) => this.removed(seq, ids));
@@ -50,7 +50,8 @@ export class Markers {
 
   /** the marking of the city the game shows */
   current(): Readonly<Marking> | undefined {
-    return this.markings.get(this.cities.shown());
+    const city = this.cities.shown();
+    return city === undefined ? undefined : this.markings.get(city);
   }
 
   /** the marking feature `by` set, in whatever city */

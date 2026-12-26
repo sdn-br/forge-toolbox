@@ -1,11 +1,11 @@
+import { html } from 'lit-html';
 import type { Feature } from '../../core/feature';
 import { t } from '../../core/texts';
-import { nameOf } from '../../domain/city-grid';
 import { CityMap, legendView, type MapTile } from '../../ui/city-map';
 import { icons } from '../../ui/icons';
 import { toMode } from '../../ui/map-projection';
-import { NameSearch } from '../../ui/name-search';
 import { selectionList } from '../../ui/selection-list';
+import { buildingSearch } from '../shared/building-search';
 import { cityBasis } from './basis';
 import { largeDefaultSize } from './size';
 import { ownCityStats } from './stats';
@@ -32,11 +32,9 @@ export const cityMapFeature: Feature = {
       stats: ctx.ui.pref(STATS) === 'open',
       expansions: false,
     };
-    const field = new NameSearch({
+    const { field, toggle: onlyActive } = buildingSearch(ctx, {
       placeholder: () => t('cityMap.search'),
-      names: () => ctx.selection.buildings().map(nameOf),
       update: () => box.update(),
-      onPick: (name) => ctx.selection.addName(name),
     });
     // a click selects this building alone, or nothing when it was alone; with shift it adds or removes the building
     const clicked = (tile: MapTile, how: { shift: boolean }) => {
@@ -80,7 +78,15 @@ export const cityMapFeature: Feature = {
             eraName: (era) => ctx.catalog.eraName(era),
           });
         const drawn = map.render(vm.data, legendView(vm.legend));
-        return cityMapView(vm, ui, actions, field.render(), selectionList(ctx.selection), drawn, stats || undefined);
+        return cityMapView(
+          vm,
+          ui,
+          actions,
+          html`${field.render()}${onlyActive()}`,
+          selectionList(ctx.selection),
+          drawn,
+          stats || undefined,
+        );
       },
     });
     const actions: CityMapActions = {
@@ -97,6 +103,7 @@ export const cityMapFeature: Feature = {
     ctx.bus.on('selection.changed', () => box.update());
     ctx.bus.on('city.ownChanged', () => box.update());
     ctx.bus.on('catalog.updated', () => box.update());
+    ctx.bus.on('assets.loaded', () => box.update());
     ctx.bus.on('catalog.grid', () => box.update());
     ctx.bus.on('resources.changed', () => box.update());
     ctx.bus.on('research.changed', () => box.update());

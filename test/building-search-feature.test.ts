@@ -198,6 +198,59 @@ describe('building search feature', () => {
     expect(reached).toBe(false);
   });
 
+  describe('products', () => {
+    const products = (box: Recorded) =>
+      [...box.root.querySelectorAll('.suggestions li .product')].map((p) =>
+        [...p.querySelectorAll('span')].map((s) => s.textContent).join(' | '),
+      );
+    const setActive = (box: Recorded, on: boolean) => {
+      const check = box.root.querySelector('input[type=checkbox]') as HTMLInputElement;
+      check.checked = on;
+      check.dispatchEvent(new Event('change'));
+    };
+
+    it('suggests a product above the names, with its buildings and the sum', () => {
+      const { ctx, box, menu } = setup();
+      loadOwnCity(ctx);
+      menu('buildingSearch');
+      type(box, 'medaillen');
+      // the lighthouse gives them only by chance, from its chest
+      expect(products(box)).toEqual(['Medaillen | 11 Gebäude · 966 · 1 mit Chance']);
+      expect([...box.root.querySelectorAll('.suggestions .head')].map((h) => h.textContent)).toEqual(['Produktionen']);
+    });
+
+    it('selects all buildings of a picked product as one label, by keyboard, in both boxes', () => {
+      const { ctx, box, menu, marker, boxes } = setup({ withCityMap: true });
+      loadOwnCity(ctx);
+      menu('buildingSearch');
+      menu('cityMap');
+      type(box, 'medaillen');
+      key(box, 'Enter');
+      expect(input(box).value).toBe('');
+      expect(entries(box)).toEqual(['Medaillen 12']);
+      expect(entries(boxes.get('cityMap') as Recorded)).toEqual(['Medaillen 12']);
+      expect(marker.shown).toHaveLength(12);
+      box.click('Medaillen entfernen');
+      expect(entries(box)).toEqual([]);
+    });
+
+    it('leaves out what a building only could make with the switch on, and remembers the switch', () => {
+      const { ctx, box, menu } = setup();
+      loadOwnCity(ctx);
+      const smith = [...(ctx.cities.own()?.buildings.values() ?? [])].find((b) => b.def === 'P_BronzeAge_Blacksmith');
+      const def = smith && ctx.catalog.get(smith.def);
+      if (!def) throw new Error('no blacksmith');
+      ctx.catalog.add({ ...def, yieldsByEra: { AllAge: [{ kind: 'resource', id: 'supplies' }] } });
+      menu('buildingSearch');
+      ctx.bus.emit('catalog.updated', { defs: [def.id] });
+      type(box, 'vorräte');
+      expect(products(box)[0]).toContain('10 nicht aktiv');
+      setActive(box, true);
+      expect(products(box)[0]).not.toContain('nicht aktiv');
+      expect(ctx.ui.pref('buildingSearch.onlyActive')).toBe('true');
+    });
+  });
+
   describe('one selection with the city map', () => {
     const mapBox = (env: Env) => env.boxes.get('cityMap') as Recorded;
     const legend = (env: Env) => mapBox(env).root.querySelector('.map-legend')?.textContent ?? '';

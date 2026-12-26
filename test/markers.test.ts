@@ -102,6 +102,21 @@ describe('markers', () => {
       expect(marker.last).toMatchObject({ type: 'show', seq: 2, spots: [spot(1)] });
     });
 
+    it('draws no arrows while a settlement shows, also for a search made there, and shows them back home', () => {
+      const { cities, marker, markers } = setup();
+      markers.set('cityMap', 'own', [spot(1)]);
+      cities.showOther();
+      expect(marker.last?.type).toBe('hide');
+
+      const count = marker.posted.length;
+      markers.set('cityMap', 'own', [spot(2)]);
+      expect(marker.posted).toHaveLength(count);
+      expect(markers.of('cityMap')?.spots).toEqual([spot(2)]);
+
+      cities.showOwn();
+      expect(marker.last).toMatchObject({ type: 'show', spots: [spot(2)] });
+    });
+
     it('keeps the marking of each city, so a plunder arrow on a visit leaves the own search marked', () => {
       const { cities, marker, markers } = setup();
       markers.set('cityMap', 'own', [spot(1)]);

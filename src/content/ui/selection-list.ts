@@ -1,5 +1,6 @@
 // The selected buildings of the own city as labels side by side, one per name with "selected/in the city" and a ✕
-// that removes the buildings of that name (Nutzer, 2026-10-26: like labels, the count and ✕ close to their name), and a
+// that removes the buildings of that name (Nutzer, 2026-10-26: like labels, the count and ✕ close to their name), a
+// picked product as one label before them (Nutzer, 2026-12-25), and a
 // button after them that removes all. The building search and the city map show
 // the same list.
 import { html, type TemplateResult } from 'lit-html';
@@ -31,20 +32,35 @@ export function groupSelection(
   return [...byName.values()].filter((e) => e.selected > 0).sort((a, b) => compareText(a.name, b.name));
 }
 
-type ListedSelection = Pick<OwnSelection, 'buildings' | 'ids' | 'removeName' | 'clear'>;
+type ListedSelection = Pick<
+  OwnSelection,
+  'buildings' | 'singleIds' | 'products' | 'removeName' | 'removeProduct' | 'clear'
+>;
 
-/** the entries of the list: the selection of the own city grouped by name */
-export const selectionEntries = (selection: Pick<OwnSelection, 'buildings' | 'ids'>) =>
+/** the entries of the list by name: the buildings of the own city not selected through a product */
+export const selectionEntries = (selection: Pick<OwnSelection, 'buildings' | 'singleIds'>) =>
   groupSelection(
     selection.buildings().map((f) => ({ id: f.building.id, name: nameOf(f) })),
-    selection.ids(),
+    selection.singleIds(),
   );
 
 export function selectionList(selection: ListedSelection): TemplateResult {
   const entries = selectionEntries(selection);
-  if (entries.length === 0) return html`<div class="selection"><p class="muted">${t('selection.empty')}</p></div>`;
+  const products = selection.products();
+  if (entries.length + products.length === 0)
+    return html`<div class="selection"><p class="muted">${t('selection.empty')}</p></div>`;
   return html`<div class="selection">
-    <ul class="selection-list">${entries.map(
+    <ul class="selection-list">${products.map(
+      ({ product: p, count }) => html`<li>${p.icon ? html`<img src=${p.icon} alt="" />` : ''}
+        <span class="name">${p.name}</span><span class="num">${formatNumber(count)}</span>
+        ${iconButton(
+          t('selection.removeName', { name: p.name }),
+          () => selection.removeProduct(p.name),
+          headerIcons.close,
+          'icon',
+          t('selection.remove'),
+        )}</li>`,
+    )}${entries.map(
       (e) => html`<li><span class="name">${e.name}</span>
         <span class="num">${formatNumber(e.selected)}/${formatNumber(e.total)}</span>
         ${iconButton(

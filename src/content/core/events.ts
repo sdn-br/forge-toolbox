@@ -14,8 +14,8 @@ export interface ToolboxEvents {
   'city.ownChanged': { buildingIds?: number[]; reset: boolean };
   'city.visited': { owner: PlayerId };
   'city.visitedChanged': { owner: PlayerId; buildingIds: number[] };
-  /** the game shows another city, as far as its traffic tells */
-  'city.shown': { city: CityKey };
+  /** the game shows another city, or none (a settlement), as far as its traffic tells */
+  'city.shown': { city: CityKey | undefined };
   /** the buildings marked with arrows in the game changed: set, cleared, or dismissed in the game */
   'markers.changed': Record<string, never>;
   /** the selection of buildings in the own city changed */

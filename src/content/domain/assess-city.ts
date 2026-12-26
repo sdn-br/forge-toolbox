@@ -1,6 +1,6 @@
 // Derived values of a city: army boosts, plunder repel, what can be plundered. Pure, so fixtures test it.
 import type { BuildingDefId, EraId } from '../../shared/ids';
-import type { Boost, BoostsByEra, BuildingDef, LevelBonus } from '../model/catalog';
+import type { Boost, BuildingDef, LevelBonus } from '../model/catalog';
 import type { Building, City } from '../model/city';
 import { connectedLinks, type Placed, place, setLevels } from './city-grid';
 
@@ -94,17 +94,17 @@ function eraKey(byEra: Record<string, unknown>, era: EraId): string | undefined 
   return own.length === 1 ? own[0] : undefined;
 }
 
-function boostsAt(byEra: BoostsByEra, era: EraId): Boost[] {
+export function valuesAt<T>(byEra: Record<string, T[]>, era: EraId): T[] {
   const key = eraKey(byEra, era);
   return [...(byEra.AllAge ?? []), ...(key && key !== 'AllAge' ? (byEra[key] ?? []) : [])];
 }
 
 function boostsFor(def: BuildingDef, era: EraId): Boost[] {
-  return boostsAt(def.boostsByEra, era);
+  return valuesAt(def.boostsByEra, era);
 }
 
 const bonusesUpTo = (bonuses: LevelBonus[], level: number, era: EraId): Boost[] =>
-  bonuses.filter((b) => b.level <= level).flatMap((b) => boostsAt(b.boosts, era));
+  bonuses.filter((b) => b.level <= level).flatMap((b) => valuesAt(b.boosts, era));
 
 export function assessCity(city: City, ctx: AssessContext): CityAssessment {
   const sums: Record<Side, number> = { aa: 0, ad: 0, da: 0, dd: 0 };

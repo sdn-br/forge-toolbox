@@ -144,6 +144,14 @@ summary { cursor: pointer; color: var(--accent); }
   white-space: nowrap; }
 .suggestions li:hover, .suggestions li.active { background: var(--btn-hover); }
 .suggestions .num { color: var(--muted); }
+.suggestions li.head, .suggestions li.head:hover { background: none; cursor: default; color: var(--accent); font-weight: 600; }
+/* a product: its image, the name, and below it the buildings and the sum */
+.suggestions li:has(.product) { justify-content: flex-start; align-items: center; gap: 6px; }
+.suggestions .image { flex: 0 0 20px; height: 20px; }
+.suggestions .image img { display: block; width: 20px; height: 20px; object-fit: contain; }
+.suggestions .product { display: grid; min-width: 0; }
+.suggestions .product > span { overflow: hidden; text-overflow: ellipsis; }
+.suggestions .product .num { font-size: 11px; }
 /* the selected buildings, one row per name: name, "selected/in the city", ✕ */
 .selection { margin: 4px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .selection-list { display: contents; list-style: none; }
@@ -151,6 +159,7 @@ summary { cursor: pointer; color: var(--accent); }
   background: var(--btn); border: 1px solid var(--line); border-radius: 10px; }
 .selection-list .name { min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .selection-list .num { color: var(--muted); }
+.selection-list img { display: block; width: 14px; height: 14px; object-fit: contain; }
 /* the city map (ui/city-map.ts): the frame, the tools on it, the legend below */
 .city-map { margin: 4px 0; }
 .map-frame { position: relative; height: 55vh; min-height: 180px; overflow: hidden; border: 1px solid var(--line); }

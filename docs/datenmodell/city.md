@@ -56,7 +56,8 @@ type BuildingState =
 
 interface Product {
   resources: Partial<Record<ResourceId, number>>;
-  label?: string;
+  guildGoods?: Record<ResourceId, number>;
+  rewards?: Yield[];            // Einheiten, Gegenstände und was nur mit Chance kommt
 }
 
 interface GreatBuildingState {

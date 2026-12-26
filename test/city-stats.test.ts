@@ -13,7 +13,7 @@ const def = (id: string, width: number, length: number, street?: number): Buildi
   ...(street !== undefined && { street }),
   flags: { motivatable: false, polishable: false, plunderable: false },
   boostsByEra: {},
-  productByEra: {},
+  yieldsByEra: {},
 });
 
 let nextId = 1;

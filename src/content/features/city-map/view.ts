@@ -97,7 +97,7 @@ function statsPanel(s: OwnStatsVm) {
 }
 
 /**
- * `field` is the search field, `selection` the list of the selected buildings, `map` the drawn city map with its legend,
+ * `field` is the search field with its switch, `selection` the list of the selected buildings, `map` the drawn city map with its legend,
  * `stats` the content of the side panel
  */
 export function cityMapView(
@@ -113,7 +113,7 @@ export function cityMapView(
   // the search field stays in one outer template: swapping templates would replace it and take its focus mid-typing
   return html`<div class="map-stats-layout">
     <div class="map-main">
-      <p>${field ?? ''}</p>
+      <div class="map-search">${field ?? ''}</div>
       ${selection ?? ''}
       <div class="map-marks">${toggle(ui, 'finished', actions)}${toggle(ui, 'unconnected', actions)}${toggle(ui, 'free', actions)}${toggle(
         ui,

@@ -12,13 +12,11 @@ import {
   type Rect,
   type TierStart,
 } from '../model/catalog';
-import type { Product } from '../model/city';
 import { isGreatBuildingType } from './city';
-import { isObject, list, numbers } from './json';
+import { isObject } from './json';
+import { addClassicDefinition, genericYields, objects, YieldsByEra } from './yields';
 
 type Json = Record<string, unknown>;
-
-const objects = (v: unknown): Json[] => list(v).filter(isObject);
 
 function toBoost(hint: unknown): Boost | null {
   if (!isObject(hint) || typeof hint.type !== 'string') return null;
@@ -27,19 +25,6 @@ function toBoost(hint: unknown): Boost | null {
     feature: typeof hint.targetedFeature === 'string' ? hint.targetedFeature : 'all',
     value: Number(hint.value ?? 0),
   };
-}
-
-/** What the first option yields without motivation; products marked `onlyWhenMotivated` need it. */
-function genericProduct(production: unknown): Product | undefined {
-  const option = objects(isObject(production) ? production.options : undefined)[0];
-  if (!option) return undefined;
-  const product: Product = { resources: {} };
-  for (const p of objects(option.products)) {
-    if (p.onlyWhenMotivated === true) continue;
-    for (const [k, n] of Object.entries(numbers(isObject(p.playerResources) ? p.playerResources.resources : undefined)))
-      product.resources[k] = (product.resources[k] ?? 0) + n;
-  }
-  return product;
 }
 
 /** `{ AllAge: hint }` or `{ IronAge: hint, … }` → boosts per era */
@@ -151,7 +136,7 @@ export function toBuildingDef(json: unknown): BuildingDef | null {
   const generic = json.__class__ === 'GenericCityEntity';
 
   const boostsByEra: Record<string, Boost[]> = {};
-  const productByEra: Record<string, Product> = {};
+  const yields = new YieldsByEra();
   const add = (era: string, boost: Boost | null) => {
     if (boost) boostsByEra[era] = [...(boostsByEra[era] ?? []), boost];
   };
@@ -159,11 +144,17 @@ export function toBuildingDef(json: unknown): BuildingDef | null {
   let interaction: string | undefined;
   let chain: BuildingDef['chain'];
   if (components) {
+    const rewards = (c: unknown) =>
+      isObject(c) && isObject(c.lookup) && isObject(c.lookup.rewards) ? c.lookup.rewards : {};
+    const allAge = rewards(components.AllAge);
     for (const [era, c] of Object.entries(components)) {
       if (!isObject(c)) continue;
       for (const b of objects(isObject(c.boosts) ? c.boosts.boosts : undefined)) add(era, toBoost(b));
-      const product = genericProduct(c.production);
-      if (product) productByEra[era] = product;
+      const own = rewards(c);
+      yields.add(
+        era,
+        genericYields(c.production, (id) => own[id] ?? allAge[id]),
+      );
       if (isObject(c.socialInteraction) && typeof c.socialInteraction.interactionType === 'string') {
         interaction = c.socialInteraction.interactionType;
       }
@@ -178,6 +169,7 @@ export function toBuildingDef(json: unknown): BuildingDef | null {
       }
     }
   }
+  if (!generic) addClassicDefinition(yields, json);
   let set: BuildingDef['set'];
   for (const a of abilities) {
     if (a.__class__ === 'BoostAbility') {
@@ -220,7 +212,7 @@ export function toBuildingDef(json: unknown): BuildingDef | null {
     size: sizeOf(json, components),
     ...(street !== undefined && { street }),
     boostsByEra,
-    productByEra,
+    yieldsByEra: yields.byEra,
     set,
     chain,
     ...(greatBuilding && { greatBuilding }),

@@ -14,6 +14,7 @@ import type {
   ExpansionOffer,
   GreatBuildingBonus,
   Product,
+  Yield,
 } from '../model/city';
 import type { GameHandlerDeps } from './deps';
 import type {
@@ -30,34 +31,37 @@ import type {
 } from './game-types';
 import { list, num, numbers } from './json';
 import { toObservation, toVisitInfo } from './players';
+import { classicYields, optionYields } from './yields';
 
 // In visited cities the game hides all times behind the largest 32 bit integer (seen 2026-10-19).
 const HIDDEN = 2147483647;
 const seconds = (s: number | undefined) => (typeof s === 'number' && s > 0 && s < HIDDEN ? s * SECOND_MS : undefined);
 
-function toProduct(p: GameProduct | undefined): Product | undefined {
-  if (!p) return undefined;
-  if (p.__class__ === 'CityEntityClanGoodsProduct') {
-    const guildGoods: Record<string, number> = {};
-    for (const g of p.goods ?? []) if (g.good_id && typeof g.value === 'number') guildGoods[g.good_id] = g.value;
-    return { resources: {}, guildGoods };
-  }
-  if (p.__class__ === 'CityEntityMilitaryProduct') {
-    return { resources: {}, units: { type: p.name ?? 'unknown', amount: p.amount ?? 0 } };
-  }
-  return { resources: numbers(p.product?.resources) };
-}
-
-function productOfOption(o: GameProductionOption | undefined): Product | undefined {
-  if (!o?.products) return undefined;
+/** the yields of a running or finished production as one product */
+function productOf(yields: Yield[]): Product {
   const resources: Record<string, number> = {};
   const guildGoods: Record<string, number> = {};
-  for (const p of o.products) {
-    for (const [k, v] of Object.entries(numbers(p.playerResources?.resources))) resources[k] = (resources[k] ?? 0) + v;
-    for (const [k, v] of Object.entries(numbers(p.guildResources?.resources))) guildGoods[k] = (guildGoods[k] ?? 0) + v;
+  const rewards: Yield[] = [];
+  for (const y of yields) {
+    // a reward can hold a resource by chance, which is not in the product for sure
+    if (y.chance || y.amount === undefined || y.kind === 'unit' || y.kind === 'item') {
+      rewards.push(y);
+      continue;
+    }
+    const sum = y.kind === 'guild' ? guildGoods : resources;
+    sum[y.id] = (sum[y.id] ?? 0) + y.amount;
   }
-  return Object.keys(guildGoods).length ? { resources, guildGoods } : { resources };
+  return {
+    resources,
+    ...(Object.keys(guildGoods).length && { guildGoods }),
+    ...(rewards.length && { rewards }),
+  };
 }
+
+const toProduct = (p: GameProduct | undefined): Product | undefined => p && productOf(classicYields(p));
+
+const productOfOption = (o: GameProductionOption | undefined): Product | undefined =>
+  o?.products && productOf(optionYields(o.products));
 
 function motivated(s: GameState): boolean | undefined {
   return s.socialInteractionId === 'motivate' ? true : s.is_motivated;
@@ -289,6 +293,13 @@ export function registerCity(ingestion: Ingestion, deps: GameHandlerDeps): void 
     cities.setOwn(toCity(world, s.playerId, s.era, d.city_map, now()));
   });
 
+  // every resource by name, also those `goodsList` lacks, such as Orichalcum (recording 2026-12-03)
+  ingestion.on('ResourceService', 'getResourceDefinitions', ({ data }) => {
+    const names: Record<string, string> = {};
+    for (const r of list<{ id?: string; name?: string }>(data)) if (r.id && r.name) names[r.id] = r.name;
+    catalog.setResourceNames(names);
+  });
+
   // Back in the own city. The game reloads the own city (`CityMapService.getEntities` with `main`) after a battle and
   // asks for the announcements when it returns from the battle, the battleground or the guild screens (recordings of
   // 2026-10-19 to 2026-10-20). After a battle from a visited city the same response also brings the visit again, then
@@ -306,9 +317,12 @@ export function registerCity(ingestion: Ingestion, deps: GameHandlerDeps): void 
   });
   // Entering a settlement loads its map (`getCityMap` with `cultural_outpost`), and its harvests bring its buildings as
   // `updatedEntities` like those of the own city, without saying which map they belong to (recording of 2026-10-29).
-  // Until the game loads the main map again, building updates are not the own city's.
+  // Until the game loads the main map again, building updates are not the own city's and no city shows. The marker
+  // module cannot tell the maps apart, arrows of the own city stood in the settlement (Nutzer, 2026-12-26).
   ingestion.on('CityMapService', 'getCityMap', ({ request }) => {
     onMain = isMainMap(request);
+    if (onMain) home = true;
+    else cities.showOther();
   });
   ingestion.on('AnnouncementsService', 'fetchAllAnnouncements', () => {
     home = true;

@@ -149,6 +149,16 @@ describe('game handlers', () => {
     expect(cities.own()?.buildings.get(1)?.state).toEqual({ kind: 'idle' });
   });
 
+  it('shows no city while a settlement is open, and the own one once the main map loads again', () => {
+    const { cities, send } = setup();
+    send('StartupService', 'getData', { user_data: { player_id: 7 }, city_map: { entities: [] } });
+    expect(cities.shown()).toBe('own');
+    send('CityMapService', 'getCityMap', { gridId: 'cultural_outpost', entities: [] }, ['cultural_outpost']);
+    expect(cities.shown()).toBeUndefined();
+    send('CityMapService', 'getEntities', [], ['main']);
+    expect(cities.shown()).toBe('own');
+  });
+
   it('takes all buildings of the main map anew when the game loads it again', () => {
     const { cities, events, send } = setup();
     send('StartupService', 'getData', {
