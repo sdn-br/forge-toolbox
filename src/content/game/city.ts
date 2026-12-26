@@ -317,9 +317,12 @@ export function registerCity(ingestion: Ingestion, deps: GameHandlerDeps): void 
   });
   // Entering a settlement loads its map (`getCityMap` with `cultural_outpost`), and its harvests bring its buildings as
   // `updatedEntities` like those of the own city, without saying which map they belong to (recording of 2026-10-29).
-  // Until the game loads the main map again, building updates are not the own city's.
+  // Until the game loads the main map again, building updates are not the own city's and no city shows. The marker
+  // module cannot tell the maps apart, arrows of the own city stood in the settlement (Nutzer, 2026-12-26).
   ingestion.on('CityMapService', 'getCityMap', ({ request }) => {
     onMain = isMainMap(request);
+    if (onMain) home = true;
+    else cities.showOther();
   });
   ingestion.on('AnnouncementsService', 'fetchAllAnnouncements', () => {
     home = true;

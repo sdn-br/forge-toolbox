@@ -10,7 +10,7 @@ export interface VisitedCity extends City {
 export class CityStore {
   private ownCity?: City;
   private visitedCity?: VisitedCity;
-  private shownCity: CityKey = 'own';
+  private shownCity: CityKey | undefined = 'own';
 
   constructor(private bus: ToolboxBus) {}
 
@@ -36,9 +36,10 @@ export class CityStore {
 
   /**
    * The city the game shows, as far as its traffic tells: a visit shows that city, the own city returns with
-   * `showOwn`. Going home without a request to the game server stays unseen (docs/features/stadtplan.md).
+   * `showOwn`. Going home without a request to the game server stays unseen (docs/features/stadtplan.md). Undefined
+   * while another map shows, such as a settlement.
    */
-  shown(): CityKey {
+  shown(): CityKey | undefined {
     return this.shownCity;
   }
 
@@ -53,7 +54,12 @@ export class CityStore {
     this.show('own');
   }
 
-  private show(city: CityKey) {
+  /** the game shows another map than a city, such as a settlement */
+  showOther(): void {
+    this.show(undefined);
+  }
+
+  private show(city: CityKey | undefined) {
     if (city === this.shownCity) return;
     this.shownCity = city;
     this.bus.emit('city.shown', { city });
